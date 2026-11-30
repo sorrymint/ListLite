@@ -38,14 +38,16 @@ Setup and commands are in [README.md](./README.md).
 - Add icon to sign up page.
 - Password Sign Up, Add double type in password field, and confirm password match.
   - Allow user to show/hide password field.
+- Password reset; end-to-end test of email confirmation redirects (callback is allow-listed for ports 5173 and 3000).
+- Account page.
+  - Add a "delete account" button.
 
 **Not done**
 
-- Password reset; end-to-end test of email confirmation redirects (callback is allow-listed for ports 5173 and 3000).
-- Add drop down menu for sign up section of the landing page.
-- Settings page.
-  - Add a "delete account" button.
 - Playwright end-to-end tests for the entire client flow.
+- Add drop down menu for sign up section of the landing page.
+- User PFP (profile picture) upload and display.
+  - Set up S3 bucket for PFP storage.
 - Encrypt Task content in the database, so that only the client can read it. The server should not be able to read task content.
 - Add Task Body (Markdown)
 - Add Task Due Date

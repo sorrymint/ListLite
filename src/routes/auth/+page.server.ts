@@ -1,4 +1,5 @@
-import { isAuthSessionMissingError } from '@supabase/supabase-js';
+import { SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL } from '$app/env/private';
+import { createClient, isAuthSessionMissingError } from '@supabase/supabase-js';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -30,6 +31,34 @@ export const actions: Actions = {
 			console.error('Supabase sign-out failed:', signOutError);
 			error(500, 'Could not sign out. Please try again.');
 		}
+		redirect(303, '/auth');
+	},
+	deleteAccount: async ({ locals }) => {
+		const { data, error: userError } = await locals.supabase.auth.getUser();
+		if (userError || !data.user) {
+			error(401, 'Not authenticated');
+		}
+
+		if (!SUPABASE_SERVICE_ROLE_KEY) {
+			console.error('Cannot delete account because SUPABASE_SERVICE_ROLE_KEY is not configured.');
+			error(500, 'Account deletion is unavailable. Please try again later.');
+		}
+
+		const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+			auth: { autoRefreshToken: false, persistSession: false }
+		});
+		const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(data.user.id);
+		if (deleteError) {
+			console.error('Supabase account deletion failed:', deleteError);
+			error(500, 'Could not delete account. Please try again.');
+		}
+
+		const { error: signOutError } = await locals.supabase.auth.signOut({ scope: 'local' });
+		if (signOutError) {
+			console.error('Sign-out after account deletion failed:', signOutError);
+			error(500, 'Account deleted, but could not clear the local session.');
+		}
+
 		redirect(303, '/auth');
 	},
 	signIn: async ({ request, locals }) => {

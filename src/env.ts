@@ -13,5 +13,8 @@ export const variables = defineEnvVars({
 	},
 	SUPABASE_PUBLISHABLE_KEY: {
 		schema: required('SUPABASE_PUBLISHABLE_KEY')
+	},
+	SUPABASE_SERVICE_ROLE_KEY: {
+		schema: (value) => value?.trim()
 	}
 });

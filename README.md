@@ -15,6 +15,11 @@ I used this project not only to learn about BaaS, but also to learn how to work 
 ## Quick start
 
 Run Supabase commands to create local Supabase environment.
+Account deletion requires the Supabase `service_role` key. For local development, run
+`npx supabase status` and copy the value labeled `service_role key`. For a hosted project, find
+it in the Supabase dashboard under **Project Settings → API Keys → Legacy API Keys → `service_role`**.
+Set `SUPABASE_SERVICE_ROLE_KEY` to that value in `.env`, then restart the dev server. Do not commit
+this key or expose it to client-side code.
 
 ```bash
 npm install # Install Project dependencies.

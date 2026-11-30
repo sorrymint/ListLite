@@ -68,7 +68,24 @@
 <div class="min-h-screen bg-slate-50">
 	<header class="sticky top-0 z-40 border-b border-slate-200 bg-white">
 		<div class="mx-auto flex max-w-2xl items-center justify-between px-4 py-4 sm:py-6">
-			<div>
+			<div class="flex items-center gap-3">
+				<a
+					href="/account"
+					class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 transition-colors hover:bg-slate-300"
+					aria-label="Account settings"
+					title="Account settings"
+				>
+					<svg
+						aria-hidden="true"
+						class="h-6 w-6 text-slate-700"
+						fill="currentColor"
+						viewBox="0 0 24 24"
+					>
+						<path
+							d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"
+						/>
+					</svg>
+				</a>
 				<h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">Your Lists</h1>
 			</div>
 			<form action="/auth?/signOut" method="POST">

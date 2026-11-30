@@ -1,8 +1,18 @@
-import { createClient, AuthError, type Session } from '@supabase/supabase-js';
+import {
+	AuthError,
+	AuthSessionMissingError,
+	createClient,
+	type Session
+} from '@supabase/supabase-js';
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actions } from './+page.server';
 import { GET } from './callback/+server';
+
+vi.mock('$app/env/private', () => ({
+	SUPABASE_URL: 'https://example.test',
+	SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key'
+}));
 
 function event<Route extends '/auth' | '/auth/callback'>(route: Route, search = '') {
 	const supabase = createClient('https://example.test', 'test-publishable-key');
@@ -13,7 +23,7 @@ function event<Route extends '/auth' | '/auth/callback'>(route: Route, search = 
 }
 
 const user = {
-	id: 'test-user',
+	id: '00000000-0000-4000-8000-000000000001',
 	aud: 'authenticated',
 	app_metadata: {},
 	user_metadata: {},
@@ -56,6 +66,44 @@ describe('sign out', () => {
 			status: 500,
 			body: { message: 'Could not sign out. Please try again.' }
 		});
+	});
+});
+
+describe('delete account', () => {
+	it('deletes the authenticated user and clears the local session', async () => {
+		const request = event('/auth');
+		vi.spyOn(request.locals.supabase.auth, 'getUser').mockResolvedValue({
+			data: { user },
+			error: null
+		});
+		const signOut = vi
+			.spyOn(request.locals.supabase.auth, 'signOut')
+			.mockResolvedValue({ error: null });
+		const fetch = vi
+			.spyOn(globalThis, 'fetch')
+			.mockResolvedValue(new Response('{}', { status: 200 }));
+
+		await expect(actions.deleteAccount(request)).rejects.toMatchObject({
+			status: 303,
+			location: '/auth'
+		});
+		expect(fetch).toHaveBeenCalledWith(
+			expect.stringContaining('/auth/v1/admin/users/00000000-0000-4000-8000-000000000001'),
+			expect.any(Object)
+		);
+		expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+	});
+
+	it('rejects unauthenticated requests without attempting deletion', async () => {
+		const request = event('/auth');
+		vi.spyOn(request.locals.supabase.auth, 'getUser').mockResolvedValue({
+			data: { user: null },
+			error: new AuthSessionMissingError()
+		});
+		const fetch = vi.spyOn(globalThis, 'fetch');
+
+		await expect(actions.deleteAccount(request)).rejects.toMatchObject({ status: 401 });
+		expect(fetch).not.toHaveBeenCalled();
 	});
 });
 
