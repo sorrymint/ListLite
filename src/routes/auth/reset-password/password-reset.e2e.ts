@@ -6,6 +6,13 @@ test('reset form allows same-origin submission without exposing the token in the
 	const response = await page.goto(
 		'http://localhost:4173/auth/reset-password?token_hash=test-token'
 	);
+	let referer: string | null = null;
+	await page.route('http://127.0.0.1:4173/referrer-probe', async (route) => {
+		referer = await route.request().headerValue('referer');
+		await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } });
+	});
+	await page.evaluate(() => fetch('http://127.0.0.1:4173/referrer-probe'));
+	expect(referer).toBe('http://localhost:4173/');
 	await page.locator('input[name="tokenHash"]').evaluate((input: HTMLInputElement) => {
 		input.value = '';
 	});

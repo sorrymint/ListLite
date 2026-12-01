@@ -118,6 +118,23 @@ describe('password recovery verification', () => {
 		expect(getUser).not.toHaveBeenCalled();
 	});
 
+	it.each([429, 500, undefined])(
+		'reports an unavailable code exchange as temporary (status %s)',
+		async (status) => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const request = loadEvent('recovery-code');
+			vi.spyOn(request.locals.supabase.auth, 'exchangeCodeForSession').mockResolvedValue({
+				data: { user: null, session: null },
+				error: new AuthError('Unavailable', status)
+			});
+
+			await expect(resetLoad(request)).rejects.toMatchObject({
+				status: 503,
+				body: { message: expect.stringContaining('try again later') }
+			});
+		}
+	);
+
 	it('verifies a recovery token and redirects without the token', async () => {
 		const request = event('/auth/reset-password', { tokenHash: 'recovery-token' });
 		const verify = vi.spyOn(request.locals.supabase.auth, 'verifyOtp').mockResolvedValue({

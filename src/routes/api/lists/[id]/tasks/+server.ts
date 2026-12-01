@@ -8,10 +8,19 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		return error(401, 'Unauthorized');
 	}
 
-	const { title } = await request.json();
+	let title: unknown;
+	try {
+		({ title } = await request.json());
+	} catch {
+		return error(400, 'Invalid JSON');
+	}
 
 	if (!title || typeof title !== 'string' || !title.trim()) {
 		return error(400, 'Task title is required');
+	}
+
+	if (title.trim().length > 500) {
+		return error(400, 'Task title must be 500 characters or less');
 	}
 
 	// Check if user is a list member

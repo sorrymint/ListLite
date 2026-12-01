@@ -45,6 +45,25 @@ npm run dev              # Starts the SvelteKit dev server
 > `test:db` needs `npx supabase start` and a seeded database. It cleans up its own lists, but each run leaves one extra
 > test user until the next `db reset`.
 
+### Browser tests
+
+The Playwright suite builds and serves the application at `http://127.0.0.1:4173`. Configure
+`.env` with the local Supabase URL, publishable key, and service-role key, and start local Supabase
+and Mailpit before running `npm run test:e2e`. The service-role key is used only by the test
+runner and server, never in the browser. The suite creates uniquely named users and cleans up only
+those users and their data; it refuses to use a non-local Supabase URL. It does not reset the
+database or clear the shared Mailpit inbox.
+
+The Supabase redirect allowlist must include the `127.0.0.1:4173` callback and reset URLs in
+`supabase/config.toml`. If the local stack was started before those entries were added, apply the
+configuration by restarting it when safe; do not reset a shared database. The default local
+configuration disables email confirmation. To exercise confirmation-enabled signup, run the
+suite in a separately configured local environment with `E2E_CONFIRM_EMAIL=1`. Set
+`E2E_TOKEN_HASH_RECOVERY=1` only when the optional token-hash recovery template is configured.
+The local Auth rate limits may need increasing for a complete suite run.
+Some tests intentionally describe behavior that is not yet implemented; see
+`TESTING-PLAN.md` for verified coverage, known failures, and remaining gaps.
+
 To test the task retention boundary and scheduled purge against the seeded local database, run
 `npx supabase db query --file supabase/tests/soft_delete.sql`.
 

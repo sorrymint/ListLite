@@ -17,6 +17,7 @@
 	let newListName = $state('');
 	let isCreatingList = $state(false);
 	let createListError = $state('');
+	let deleteListError = $state('');
 
 	const userId = $derived(data.user?.id);
 
@@ -50,13 +51,16 @@
 	const deleteList = async (listId: string) => {
 		if (!confirm('Delete this list? This cannot be undone.')) return;
 
+		deleteListError = '';
 		try {
 			const response = await fetch(`/api/lists/${listId}`, { method: 'DELETE' });
 			if (response.ok) {
 				lists = lists.filter((l) => l.id !== listId);
+			} else {
+				deleteListError = 'Could not delete list. Please try again.';
 			}
 		} catch (e) {
-			console.error('Error deleting list:', e);
+			deleteListError = `Could not delete list. ${e instanceof Error ? e.message : 'Please try again.'}`;
 		}
 	};
 </script>
@@ -86,7 +90,7 @@
 						/>
 					</svg>
 				</a>
-				<h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">Your Lists</h1>
+				<h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">LiteList</h1>
 			</div>
 			<form action="/auth?/signOut" method="POST">
 				<button
@@ -110,8 +114,10 @@
 				class="flex gap-2"
 			>
 				<input
+					id="new-list-name"
 					type="text"
 					placeholder="List name"
+					aria-label="List name"
 					bind:value={newListName}
 					maxlength="120"
 					disabled={isCreatingList}
@@ -127,6 +133,9 @@
 			</form>
 			{#if createListError}
 				<p role="alert" class="mt-2 text-sm text-red-700">{createListError}</p>
+			{/if}
+			{#if deleteListError}
+				<p role="alert" class="mt-2 text-sm text-red-700">{deleteListError}</p>
 			{/if}
 		</section>
 

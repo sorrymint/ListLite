@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import type { PageData } from './$types';
 
 	type ActionFeedback = {
 		error?: string;
 		message?: string;
 	} | null;
 
-	let { data, form }: { data: { passwordUpdated?: boolean }; form: ActionFeedback } = $props();
+	let { data, form }: { data: PageData; form: ActionFeedback } = $props();
 	let password = $state('');
 	let confirmPassword = $state('');
 	let showPasswords = $state(false);
@@ -109,6 +110,9 @@
 							</button>
 						</div>
 					</div>
+					{#if data.redirectTo}
+						<input type="hidden" name="redirectTo" value={data.redirectTo} />
+					{/if}
 					<button
 						type="submit"
 						class="min-h-11 w-full rounded-lg bg-teal-700 px-4 py-2 font-bold text-white transition-colors hover:bg-teal-800"
@@ -192,6 +196,7 @@
 						<div class="flex gap-2">
 							<input
 								id="sign-up-confirm-password"
+								name="confirmPassword"
 								type={showPasswords ? 'text' : 'password'}
 								autocomplete="new-password"
 								bind:value={confirmPassword}
@@ -217,6 +222,9 @@
 							</p>
 						{/if}
 					</div>
+					{#if data.redirectTo}
+						<input type="hidden" name="redirectTo" value={data.redirectTo} />
+					{/if}
 					<button
 						type="submit"
 						class="min-h-11 w-full rounded-lg bg-teal-700 px-4 py-2 font-bold text-white transition-colors hover:bg-teal-800"

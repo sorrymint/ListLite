@@ -48,7 +48,10 @@
 		</p>
 
 		{#if error}
-			<p class="mb-6 px-4 py-3 rounded-lg border border-red-300 bg-red-50 text-red-900 text-sm">
+			<p
+				role="alert"
+				class="mb-6 px-4 py-3 rounded-lg border border-red-300 bg-red-50 text-red-900 text-sm"
+			>
 				{error}
 			</p>
 		{/if}

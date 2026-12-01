@@ -5,7 +5,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	setHeaders({ 'Referrer-Policy': 'strict-origin' });
 	const tokenHash = url.searchParams.get('token_hash');
-	if (tokenHash) return { tokenHash, hasSession: false };
+	if (tokenHash) return { tokenHash, hasSession: false, error: null };
 
 	const code = url.searchParams.get('code');
 	if (code) {
@@ -15,10 +15,10 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 			if (!exchangeError.status || exchangeError.status >= 500 || exchangeError.status === 429) {
 				error(503, 'Could not verify the reset link. Please try again later.');
 			}
-			error(
-				400,
-				'Could not verify the reset link. Request a new link and open it in the same browser and device where you requested it.'
-			);
+			error(400, {
+				message:
+					'Could not verify the reset link. Request a new link and open it in the same browser and device where you requested it.'
+			});
 		}
 		redirect(303, '/auth/reset-password');
 	}
@@ -28,7 +28,7 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 		console.error('Unable to verify the Supabase session:', userError);
 		error(500, 'Unable to verify your session. Please try again.');
 	}
-	return { tokenHash: null, hasSession: !!data.user };
+	return { tokenHash: null, hasSession: !!data.user, error: null };
 };
 
 export const actions: Actions = {

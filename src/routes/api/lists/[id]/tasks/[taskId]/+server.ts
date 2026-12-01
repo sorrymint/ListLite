@@ -17,7 +17,16 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		return error(403, 'Access denied');
 	}
 
-	const { is_complete } = await request.json();
+	let is_complete: unknown;
+	try {
+		({ is_complete } = await request.json());
+	} catch {
+		return error(400, 'Invalid JSON');
+	}
+
+	if (typeof is_complete !== 'boolean') {
+		return error(400, 'Task completion state must be a boolean');
+	}
 
 	const { data: task, error: taskError } = await locals.supabase
 		.from('tasks')

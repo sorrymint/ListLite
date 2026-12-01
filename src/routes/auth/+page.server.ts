@@ -3,6 +3,16 @@ import { createClient, isAuthSessionMissingError } from '@supabase/supabase-js';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
+function safeRedirect(value: FormDataEntryValue | null): string {
+	const origin = 'http://redirect.invalid';
+	if (typeof value !== 'string' || !value.startsWith('/') || !URL.canParse(value, origin)) {
+		return '/lists';
+	}
+	const destination = new URL(value, origin);
+	if (destination.origin !== origin || destination.pathname.startsWith('//')) return '/lists';
+	return destination.pathname + destination.search + destination.hash;
+}
+
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const { data, error } = await locals.supabase.auth.getUser();
 	if (error && !isAuthSessionMissingError(error)) {
@@ -10,9 +20,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		throw new Error('Unable to verify your session. Check the Supabase connection and try again.');
 	}
 	if (data.user) {
-		redirect(303, '/lists');
+		redirect(303, safeRedirect(url.searchParams.get('redirectTo')));
 	}
-	return { user: null, passwordUpdated: url.searchParams.get('password') === 'updated' };
+	return {
+		user: null,
+		passwordUpdated: url.searchParams.get('password') === 'updated',
+		redirectTo: url.searchParams.get('redirectTo')
+	};
 };
 
 function credentials(form: FormData) {
@@ -62,7 +76,8 @@ export const actions: Actions = {
 		redirect(303, '/auth');
 	},
 	signIn: async ({ request, locals }) => {
-		const input = credentials(await request.formData());
+		const form = await request.formData();
+		const input = credentials(form);
 		if (!input) return fail(400, { error: 'Enter your email and password.' });
 
 		const { error } = await locals.supabase.auth.signInWithPassword(input);
@@ -70,12 +85,19 @@ export const actions: Actions = {
 			console.error('Supabase sign-in failed:', error);
 			return fail(400, { error: error.message });
 		}
-		redirect(303, '/lists');
+
+		redirect(303, safeRedirect(form.get('redirectTo')));
 	},
 	signUp: async ({ request, locals, url }) => {
 		const form = await request.formData();
 		const input = credentials(form);
 		if (!input) return fail(400, { error: 'Enter your email and password.' });
+
+		const confirmPassword = form.get('confirmPassword');
+		if (typeof confirmPassword !== 'string' || confirmPassword !== input.password) {
+			return fail(400, { error: 'Passwords do not match.' });
+		}
+
 		const displayName = form.get('displayName');
 		if (typeof displayName !== 'string' || !displayName.trim() || displayName.trim().length > 100) {
 			return fail(400, { error: 'Enter a display name of up to 100 characters.' });
@@ -95,6 +117,7 @@ export const actions: Actions = {
 		if (!data.session) {
 			return { message: 'Check your email for a confirmation link before signing in.' };
 		}
-		redirect(303, '/lists');
+
+		redirect(303, safeRedirect(form.get('redirectTo')));
 	}
 };

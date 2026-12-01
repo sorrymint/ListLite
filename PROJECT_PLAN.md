@@ -1,23 +1,5 @@
 # LiteList project plan
 
-## Goal
-
-A simple to-do list app with a thin web client and a backend as a service (BaaS). Android and iOS clients may follow
-using the same backend. The backend handles authentication, data access, permissions, and business logic; clients handle
-presentation. The client is never trusted to enforce authorization.
-
-**Stack:** SvelteKit + TypeScript (web), Supabase (Postgres + Auth). Mobile technology is undecided.
-Setup and commands are in [README.md](./README.md).
-
-## Product decisions
-
-- Email/password accounts with a required display name.
-- Every list has an owner; personal and shared lists are the same thing.
-- All members can add, edit, complete, and delete tasks. Only the owner renames or deletes the list and manages members
-  and invitations. Deleting a list permanently deletes its contents.
-- Invitations are reusable links that expire after 7 days by default (30 at most) and can be revoked. The recipient signs
-  in and explicitly accepts.
-
 ## Current state
 
 **Done**
@@ -41,21 +23,19 @@ Setup and commands are in [README.md](./README.md).
 - Password reset; end-to-end test of email confirmation redirects (callback is allow-listed for ports 5173 and 3000).
 - Account page.
   - Add a "delete account" button.
+- Complete Playwright end-to-end tests for the entire client flow; see [TESTING-PLAN.md](./TESTING-PLAN.md).
 
 **Not done**
 
-- Playwright end-to-end tests for the entire client flow.
+- Have GitHub Actions run the tests on every push and pull request.
+- Work on overall UI copy
+- Dark mode (in user settings)
 - Add drop down menu for sign up section of the landing page.
 - User PFP (profile picture) upload and display.
   - Set up S3 bucket for PFP storage.
-- Encrypt Task content in the database, so that only the client can read it. The server should not be able to read task content.
+- Encrypt Task content in the database, so that only the client can read it.
+  - The server should not be able to read task content.
 - Add Task Body (Markdown)
 - Add Task Due Date
 - Add Task Priority
 - Star tasks
-
-## How the backend is used
-
-The web server builds a Supabase client from the user's cookie, so every query runs as that user and RLS applies.
-The app uses `supabase-js` directly on tables, and `supabase.rpc(...)` for the invitation functions. The client generates
-the invitation token (at least 32 random characters) and builds the link. Authorization lives only in the database.

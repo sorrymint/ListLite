@@ -1,4 +1,5 @@
 <script lang="ts">
+	// TODO: invalidateAll is deprecated
 	import { goto, invalidateAll } from '$app/navigation';
 	import { fly, fade, slide } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
@@ -31,6 +32,10 @@
 	let busyTaskAction = $state('');
 	let taskError = $state('');
 	let taskNotice = $state('');
+	let clipboardError = $state('');
+	let deleteListError = $state('');
+	let removeMemberError = $state('');
+	let leaveListError = $state('');
 	let showMembers = $state(false);
 	let showInvite = $state(false);
 	let inviteLinkCopied = $state(false);
@@ -58,7 +63,8 @@
 	const refreshTasks = async () => {
 		try {
 			await invalidateAll();
-		} catch {
+		} catch (error) {
+			console.error('Refresh failed:', error);
 			taskError =
 				'The change was saved, but the list could not be refreshed. Reload the page to sync.';
 		}
@@ -158,6 +164,7 @@
 	const copyInviteLink = async () => {
 		if (!isOwner) return;
 
+		clipboardError = '';
 		try {
 			const response = await fetch(`/api/lists/${listId}/invite`, {
 				method: 'POST',
@@ -172,15 +179,18 @@
 				setTimeout(() => {
 					inviteLinkCopied = false;
 				}, 2000);
+			} else {
+				clipboardError = 'Could not copy invite link. Please try again.';
 			}
 		} catch (e) {
-			console.error('Error creating invite:', e);
+			clipboardError = `Could not copy invite link. ${e instanceof Error ? e.message : 'Please try again.'}`;
 		}
 	};
 
 	const removeMember = async (memberId: string) => {
 		if (!isOwner) return;
 
+		removeMemberError = '';
 		try {
 			const response = await fetch(`/api/lists/${listId}/members/${memberId}`, {
 				method: 'DELETE'
@@ -188,15 +198,18 @@
 
 			if (response.ok) {
 				window.location.reload();
+			} else {
+				removeMemberError = 'Could not remove member. Please try again.';
 			}
 		} catch (e) {
-			console.error('Error removing member:', e);
+			removeMemberError = `Could not remove member. ${e instanceof Error ? e.message : 'Please try again.'}`;
 		}
 	};
 
 	const leaveList = async () => {
 		if (!confirm('Leave this list? Other members can still access it.')) return;
 
+		leaveListError = '';
 		try {
 			const response = await fetch(`/api/lists/${listId}/members/leave`, {
 				method: 'POST'
@@ -204,9 +217,11 @@
 
 			if (response.ok) {
 				goto('/lists');
+			} else {
+				leaveListError = 'Could not leave list. Please try again.';
 			}
 		} catch (e) {
-			console.error('Error leaving list:', e);
+			leaveListError = `Could not leave list. ${e instanceof Error ? e.message : 'Please try again.'}`;
 		}
 	};
 </script>
@@ -222,15 +237,18 @@
 				<div class="min-w-0 flex-1">
 					<h1 class="truncate text-2xl font-bold text-slate-900 sm:text-3xl">{listName}</h1>
 				</div>
+				<!-- TODO: Add arrow icon -->
 				<a
 					href="/lists"
 					class="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
 				>
-					Back
+					All Lists -&gt;
 				</a>
 			</div>
 			<div class="flex gap-2">
 				<button
+					aria-expanded={showMembers}
+					aria-label="Members"
 					onclick={() => {
 						showMembers = !showMembers;
 						showInvite = false;
@@ -241,6 +259,8 @@
 				</button>
 				{#if isOwner}
 					<button
+						aria-expanded={showInvite}
+						aria-label="Invite"
 						onclick={() => {
 							showInvite = !showInvite;
 							showMembers = false;
@@ -350,6 +370,42 @@
 				class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
 			>
 				{taskError}
+			</p>
+		{/if}
+
+		{#if clipboardError}
+			<p
+				role="alert"
+				class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+			>
+				{clipboardError}
+			</p>
+		{/if}
+
+		{#if deleteListError}
+			<p
+				role="alert"
+				class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+			>
+				{deleteListError}
+			</p>
+		{/if}
+
+		{#if removeMemberError}
+			<p
+				role="alert"
+				class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+			>
+				{removeMemberError}
+			</p>
+		{/if}
+
+		{#if leaveListError}
+			<p
+				role="alert"
+				class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+			>
+				{leaveListError}
 			</p>
 		{/if}
 
