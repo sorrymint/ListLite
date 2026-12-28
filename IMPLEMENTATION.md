@@ -73,6 +73,7 @@ Features:
 - Add new tasks to list
 - Mark tasks complete/incomplete with visual feedback
 - Delete individual tasks
+- Confirm and move all completed tasks to the removed pile, even when the completed section is collapsed
 - Toggle member panel showing all list members
 - Generate and copy invite links (owner only)
 - Remove members from list (owner only)
