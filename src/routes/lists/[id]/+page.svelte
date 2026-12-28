@@ -39,6 +39,7 @@
 	let showMembers = $state(false);
 	let showInvite = $state(false);
 	let inviteLinkCopied = $state(false);
+	let confirmRemoveDialog: HTMLDialogElement;
 
 	const userId = $derived(data.user?.id);
 	const isOwner = $derived(data.isOwner);
@@ -135,6 +136,43 @@
 			await refreshTasks();
 		} catch (error) {
 			reportTaskError('Could not move task to Removed', error);
+		} finally {
+			busyTaskAction = '';
+		}
+	};
+
+	const deleteCompletedTasks = async () => {
+		if (busyTaskAction || completedTasks.length === 0) return;
+		const toDelete = [...completedTasks];
+		busyTaskAction = 'delete-completed';
+		taskError = '';
+		taskNotice = '';
+
+		try {
+			const results = await Promise.allSettled(
+				toDelete.map(async (task) => {
+					const response = await fetch(`/api/lists/${listId}/tasks/${task.id}`, {
+						method: 'DELETE'
+					});
+					await checkTaskResponse(response);
+					return task;
+				})
+			);
+			const removed = results.flatMap((result) =>
+				result.status === 'fulfilled' ? [result.value] : []
+			);
+			const removedIds = new Set(removed.map((task) => task.id));
+			tasks = tasks.filter((task) => !removedIds.has(task.id));
+			deletedTasks = [...removed.map((task) => ({ ...task, deleted_at: null })), ...deletedTasks];
+			if (removed.length > 0) {
+				taskNotice = `${removed.length} completed ${removed.length === 1 ? 'task' : 'tasks'} moved to Removed.`;
+			}
+			await refreshTasks();
+			const failedCount = toDelete.length - removed.length;
+			if (failedCount > 0) {
+				const message = `Could not move ${failedCount} completed ${failedCount === 1 ? 'task' : 'tasks'} to Removed. Please try again.`;
+				taskError = taskError ? `${taskError} ${message}` : message;
+			}
 		} finally {
 			busyTaskAction = '';
 		}
@@ -462,44 +500,57 @@
 			{/if}
 		</section>
 
-		<details class="mb-8" aria-busy={!!busyTaskAction}>
-			<summary class="mb-4 cursor-pointer text-lg font-bold text-slate-900">
-				Completed <span class="text-sm font-medium text-slate-500">({completedTasks.length})</span>
-			</summary>
-			{#if completedTasks.length === 0}
-				<p class="py-4 text-slate-600">No completed tasks.</p>
-			{:else}
-				<div class="space-y-2">
-					{#each completedTasks as task (task.id)}
-						<div
-							animate:flip={{ duration: 200 }}
-							transition:fly={{ y: -10, duration: 150 }}
-							class="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-4 transition-shadow hover:shadow-sm"
-						>
-							<button
-								onclick={() => toggleTask(task)}
-								disabled={!!busyTaskAction}
-								class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded border-2 border-teal-500 bg-teal-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-								aria-label={`Mark incomplete: ${task.title}`}
+		<div class="relative mb-8">
+			<details aria-busy={!!busyTaskAction}>
+				<summary class="mb-4 cursor-pointer pr-36 text-lg font-bold text-slate-900">
+					Completed <span class="text-sm font-medium text-slate-500">({completedTasks.length})</span
+					>
+				</summary>
+				{#if completedTasks.length === 0}
+					<p class="py-4 text-slate-600">No completed tasks.</p>
+				{:else}
+					<div class="space-y-2">
+						{#each completedTasks as task (task.id)}
+							<div
+								animate:flip={{ duration: 200 }}
+								transition:fly={{ y: -10, duration: 150 }}
+								class="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-4 transition-shadow hover:shadow-sm"
 							>
-								<span class="font-bold text-white">✓</span>
-							</button>
-							<span class="flex-1 font-semibold text-slate-400 line-through">
-								{task.title}
-							</span>
-							<button
-								onclick={() => deleteTask(task.id)}
-								disabled={!!busyTaskAction}
-								aria-label={`Move ${task.title} to Removed`}
-								class="px-2 py-1 text-sm font-semibold text-red-600 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-							>
-								{busyTaskAction === `delete:${task.id}` ? 'Removing...' : 'Remove'}
-							</button>
-						</div>
-					{/each}
-				</div>
+								<button
+									onclick={() => toggleTask(task)}
+									disabled={!!busyTaskAction}
+									class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded border-2 border-teal-500 bg-teal-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+									aria-label={`Mark incomplete: ${task.title}`}
+								>
+									<span class="font-bold text-white">✓</span>
+								</button>
+								<span class="flex-1 font-semibold text-slate-400 line-through">
+									{task.title}
+								</span>
+								<button
+									onclick={() => deleteTask(task.id)}
+									disabled={!!busyTaskAction}
+									aria-label={`Move ${task.title} to Removed`}
+									class="px-2 py-1 text-sm font-semibold text-red-600 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+								>
+									{busyTaskAction === `delete:${task.id}` ? 'Removing...' : 'Remove'}
+								</button>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</details>
+			{#if completedTasks.length > 0}
+				<button
+					type="button"
+					onclick={() => confirmRemoveDialog.showModal()}
+					disabled={!!busyTaskAction}
+					class="absolute top-0 right-0 px-2 py-1 text-sm font-semibold text-red-600 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					{busyTaskAction === 'delete-completed' ? 'Removing...' : 'Remove completed'}
+				</button>
 			{/if}
-		</details>
+		</div>
 
 		<details class="mb-8" aria-busy={!!busyTaskAction}>
 			<summary class="mb-4 cursor-pointer text-lg font-bold text-slate-900">
@@ -530,5 +581,40 @@
 				</ul>
 			{/if}
 		</details>
+
+		<dialog
+			aria-labelledby="confirm-remove-heading"
+			aria-describedby="confirm-remove-description"
+			class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-lg bg-white p-6 shadow-xl backdrop:bg-slate-950/50"
+			{@attach (element) => {
+				confirmRemoveDialog = element;
+			}}
+		>
+			<h2 id="confirm-remove-heading" class="text-lg font-bold text-slate-900">
+				Remove completed tasks?
+			</h2>
+			<p id="confirm-remove-description" class="mt-2 text-sm text-slate-600">
+				Are you sure? These tasks will be moved to Removed, where you can restore them.
+			</p>
+			<div class="mt-6 flex justify-end gap-3">
+				<button
+					type="button"
+					onclick={() => confirmRemoveDialog.close()}
+					class="rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+				>
+					Cancel
+				</button>
+				<button
+					type="button"
+					onclick={() => {
+						confirmRemoveDialog.close();
+						deleteCompletedTasks();
+					}}
+					class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+				>
+					Remove completed
+				</button>
+			</div>
+		</dialog>
 	</main>
 </div>

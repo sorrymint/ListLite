@@ -199,6 +199,96 @@ test('owner and member add, complete, remove and restore tasks across sessions',
 	await context.close();
 });
 
+test('confirming bulk removal moves completed tasks from a collapsed section', async ({
+	page,
+	users
+}) => {
+	const owner = await users.create('bulk-remove');
+	const target = await list(users.admin, owner);
+	const { error } = await users.admin.from('tasks').insert([
+		{ list_id: target.id, title: 'Completed one', is_complete: true },
+		{ list_id: target.id, title: 'Completed two', is_complete: true },
+		{ list_id: target.id, title: 'Still active' }
+	]);
+	if (error) throw error;
+	await users.signIn(page, owner);
+	await page.goto(`/lists/${target.id}`);
+
+	const completed = page.locator('details').filter({ has: page.getByText('Completed (2)') });
+	const remove = page.getByRole('button', { name: 'Remove completed', exact: true });
+	await expect(completed).not.toHaveAttribute('open');
+	await remove.click();
+	const dialog = page.getByRole('dialog', { name: 'Remove completed tasks?' });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).not.toBeVisible();
+	await expect(remove).toBeFocused();
+
+	await remove.click();
+	await page.keyboard.press('Escape');
+	await expect(dialog).not.toBeVisible();
+	await expect(remove).toBeFocused();
+	await expect(completed).not.toHaveAttribute('open');
+	const before = await users.admin
+		.from('tasks')
+		.select('deleted')
+		.eq('list_id', target.id)
+		.eq('is_complete', true);
+	if (before.error) throw before.error;
+	expect(before.data).toEqual([{ deleted: false }, { deleted: false }]);
+
+	await remove.click();
+	await dialog.getByRole('button', { name: 'Remove completed', exact: true }).click();
+	await expect(page.getByText('Completed (0)')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Mark complete: Still active' })).toBeVisible();
+	await expect(page.getByText('Removed (2)')).toBeVisible();
+	await page.reload();
+	await expect(page.getByText('Completed (0)')).toBeVisible();
+	await page.getByText('Removed (2)').click();
+	await page.getByRole('button', { name: 'Restore Completed one' }).click();
+	await expect(page.getByText('Completed (1)')).toBeVisible();
+	await expect(page.getByText('Removed (1)')).toBeVisible();
+});
+
+test('bulk removal reports partial failures and allows retry', async ({ page, users }) => {
+	const owner = await users.create('bulk-retry');
+	const target = await list(users.admin, owner);
+	const { data, error } = await users.admin
+		.from('tasks')
+		.insert([
+			{ list_id: target.id, title: 'Removal succeeds', is_complete: true },
+			{ list_id: target.id, title: 'Removal fails', is_complete: true }
+		])
+		.select('id, title');
+	if (error) throw error;
+	const failedTask = data.find((task) => task.title === 'Removal fails');
+	if (!failedTask) throw new Error('Failed task was not created');
+	await users.signIn(page, owner);
+	await page.goto(`/lists/${target.id}`);
+	const endpoint = `**/api/lists/${target.id}/tasks/${failedTask.id}`;
+	await page.route(endpoint, (route) =>
+		route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+	);
+	await page.getByRole('button', { name: 'Remove completed', exact: true }).click();
+	await page
+		.getByRole('dialog', { name: 'Remove completed tasks?' })
+		.getByRole('button', { name: 'Remove completed', exact: true })
+		.click();
+	await expect(page.getByRole('alert')).toContainText('Could not move 1 completed task');
+	await expect(page.getByText('Completed (1)')).toBeVisible();
+	await expect(page.getByText('Removed (1)')).toBeVisible();
+
+	await page.unroute(endpoint);
+	await page.getByRole('button', { name: 'Remove completed', exact: true }).click();
+	await page
+		.getByRole('dialog', { name: 'Remove completed tasks?' })
+		.getByRole('button', { name: 'Remove completed', exact: true })
+		.click();
+	await expect(page.getByText('Completed (0)')).toBeVisible();
+	await expect(page.getByText('Removed (2)')).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('owner restores an active task and a member can add another task', async ({
 	page,
 	browser,
