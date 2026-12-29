@@ -154,6 +154,199 @@ test('detail pages reject inaccessible, malformed and nonexistent IDs', async ({
 	}
 });
 
+test('task names open the edit page and validate task association', async ({ page, users }) => {
+	const owner = await users.create('task-editor');
+	const target = await list(users.admin, owner);
+	const other = await list(users.admin, owner, 'Other list');
+	const { data: tasks, error } = await users.admin
+		.from('tasks')
+		.insert([
+			{ list_id: target.id, title: 'Active task', is_complete: false },
+			{ list_id: target.id, title: 'Completed task', is_complete: true },
+			{ list_id: other.id, title: 'Other task', is_complete: false }
+		])
+		.select('id, title');
+	if (error) throw error;
+	const active = tasks.find((task) => task.title === 'Active task')!;
+	const completed = tasks.find((task) => task.title === 'Completed task')!;
+	const otherTask = tasks.find((task) => task.title === 'Other task')!;
+
+	await users.signIn(page, owner);
+	await page.goto(`/lists/${target.id}`);
+	await page.getByRole('link', { name: 'Active task' }).click();
+	await expect(page).toHaveURL(new RegExp(`/lists/${target.id}/tasks/${active.id}/edit$`));
+	const name = page.getByRole('textbox', { name: 'Task Title' });
+	await expect(name).toHaveValue('Active task');
+	await page.reload();
+	await expect(name).toHaveValue('Active task');
+	await page.getByRole('link', { name: 'Back to list' }).click();
+	await expect(page.getByRole('link', { name: 'Active task' })).toBeVisible();
+	await page.getByText('Completed (1)').click();
+	await page.getByRole('link', { name: 'Completed task' }).click();
+	await expect(page).toHaveURL(new RegExp(`/tasks/${completed.id}/edit$`));
+	await expect(name).toHaveValue('Completed task');
+
+	for (const id of [otherTask.id, randomUUID(), 'not-a-uuid']) {
+		const response = await page.goto(`/lists/${target.id}/tasks/${id}/edit`);
+		expect(response?.status()).toBe(404);
+	}
+});
+
+test('task title edits can be saved or discarded with a warning', async ({ page, users }) => {
+	const owner = await users.create('task-title-edit');
+	const target = await list(users.admin, owner);
+	const { error } = await users.admin
+		.from('tasks')
+		.insert({ list_id: target.id, title: 'Original task' });
+	if (error) throw error;
+
+	await users.signIn(page, owner);
+	await page.goto(`/lists/${target.id}`);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('link', { name: 'Original task' }).click();
+	await expect(page).toHaveURL(/\/edit$/);
+	const name = page.getByRole('textbox', { name: 'Task Title' });
+	const save = page.getByRole('button', { name: 'Save', exact: true });
+	await expect(save).toBeDisabled();
+	await name.fill('   ');
+	await expect(save).toBeDisabled();
+	await name.fill('Changed task');
+	await page.getByRole('link', { name: 'Back to list' }).click();
+	const confirmDiscard = page.getByRole('dialog', { name: 'Discard changes?' });
+	await expect(confirmDiscard).toBeVisible();
+	await confirmDiscard.getByRole('button', { name: 'Cancel' }).click();
+	await expect(name).toHaveValue('Changed task');
+	await expect(page.getByRole('link', { name: 'Back to list' })).toBeFocused();
+	await page.getByRole('link', { name: 'Back to list' }).click();
+	await expect(confirmDiscard).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(confirmDiscard).not.toBeVisible();
+	await expect(name).toHaveValue('Changed task');
+	await page.getByRole('link', { name: 'Back to list' }).click();
+	await confirmDiscard.getByRole('button', { name: 'Discard changes' }).click();
+	await expect(page.getByRole('link', { name: 'Original task' })).toBeVisible();
+
+	await page.getByRole('link', { name: 'Original task' }).click();
+	await expect(page).toHaveURL(/\/edit$/);
+	await name.fill('  Saved task  ');
+	await save.click();
+	await expect(page.getByRole('link', { name: 'Saved task' })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('link', { name: 'Saved task' })).toBeVisible();
+});
+
+test('closing the page with unsaved changes uses the browser warning', async ({ page, users }) => {
+	const owner = await users.create('task-title-close');
+	const target = await list(users.admin, owner);
+	const { error } = await users.admin
+		.from('tasks')
+		.insert({ list_id: target.id, title: 'Original task' });
+	if (error) throw error;
+	await users.signIn(page, owner);
+	await page.goto(`/lists/${target.id}`);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('link', { name: 'Original task' }).click();
+	await expect(page).toHaveURL(/\/edit$/);
+	const name = page.getByRole('textbox', { name: 'Task Title' });
+	await name.fill('Unsaved task');
+	const warning = page.waitForEvent('dialog');
+	await page.close({ runBeforeUnload: true });
+	const dialog = await warning;
+	expect(dialog.type()).toBe('beforeunload');
+	await dialog.dismiss();
+	await expect(name).toHaveValue('Unsaved task');
+});
+
+test('failed task title saves keep the draft available', async ({ page, users }) => {
+	const owner = await users.create('task-title-error');
+	const target = await list(users.admin, owner);
+	const { error } = await users.admin
+		.from('tasks')
+		.insert({ list_id: target.id, title: 'Original task' });
+	if (error) throw error;
+	await users.signIn(page, owner);
+	await page.goto(`/lists/${target.id}`);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('link', { name: 'Original task' }).click();
+	await expect(page).toHaveURL(/\/edit$/);
+	await page.route('**/api/lists/**/tasks/**', (route) =>
+		route.fulfill({
+			status: 500,
+			contentType: 'application/json',
+			body: JSON.stringify({ message: 'Could not update task' })
+		})
+	);
+	const name = page.getByRole('textbox', { name: 'Task Title' });
+	await name.fill('Unsaved draft');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByRole('alert')).toContainText('Could not update task');
+	await expect(name).toHaveValue('Unsaved draft');
+});
+
+test('discarding changes with browser back preserves forward history', async ({ page, users }) => {
+	const owner = await users.create('task-title-history');
+	const target = await list(users.admin, owner);
+	const { error } = await users.admin
+		.from('tasks')
+		.insert({ list_id: target.id, title: 'Original task' });
+	if (error) throw error;
+	await users.signIn(page, owner);
+	await page.goto(`/lists/${target.id}`);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('link', { name: 'Original task' }).click();
+	await expect(page).toHaveURL(/\/edit$/);
+	await page.getByRole('textbox', { name: 'Task Title' }).fill('Unsaved task');
+
+	await page.evaluate(() => history.back());
+	const dialog = page.getByRole('dialog', { name: 'Discard changes?' });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Discard changes' }).click();
+	await expect(page.getByRole('link', { name: 'Original task' })).toBeVisible();
+	await page.goForward();
+	await expect(page.getByRole('textbox', { name: 'Task Title' })).toHaveValue('Original task');
+});
+
+test('a pending task save blocks repeat submissions and in-app navigation', async ({
+	page,
+	users
+}) => {
+	const owner = await users.create('task-title-pending');
+	const target = await list(users.admin, owner);
+	const { error } = await users.admin
+		.from('tasks')
+		.insert({ list_id: target.id, title: 'Original task' });
+	if (error) throw error;
+	await users.signIn(page, owner);
+	await page.goto(`/lists/${target.id}`);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('link', { name: 'Original task' }).click();
+	await expect(page).toHaveURL(/\/edit$/);
+
+	let releaseRequest: () => void = () => {};
+	const pending = new Promise<void>((resolve) => {
+		releaseRequest = resolve;
+	});
+	let requests = 0;
+	await page.route('**/api/lists/**/tasks/**', async (route) => {
+		requests++;
+		await pending;
+		await route.continue();
+	});
+	const name = page.getByRole('textbox', { name: 'Task Title' });
+	await name.fill('Saved task');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	try {
+		await expect(page.getByRole('button', { name: 'Saving...' })).toBeDisabled();
+		await expect(name).toBeDisabled();
+		await page.getByRole('link', { name: 'Back to list' }).click();
+		await expect(page.getByRole('alert')).toContainText('Please wait');
+		expect(requests).toBe(1);
+	} finally {
+		releaseRequest();
+	}
+	await expect(page.getByRole('link', { name: 'Saved task' })).toBeVisible();
+});
+
 test('owner and member add, complete, remove and restore tasks across sessions', async ({
 	page,
 	browser,

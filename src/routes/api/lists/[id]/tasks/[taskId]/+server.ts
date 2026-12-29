@@ -17,20 +17,42 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		return error(403, 'Access denied');
 	}
 
-	let is_complete: unknown;
+	let body: unknown;
 	try {
-		({ is_complete } = await request.json());
+		body = await request.json();
 	} catch {
 		return error(400, 'Invalid JSON');
 	}
 
-	if (typeof is_complete !== 'boolean') {
-		return error(400, 'Task completion state must be a boolean');
+	if (!body || typeof body !== 'object' || Array.isArray(body)) {
+		return error(400, 'Invalid task update');
+	}
+
+	const update: { title?: string; is_complete?: boolean } = {};
+	if ('title' in body) {
+		const { title } = body;
+		if (typeof title !== 'string' || !title.trim()) {
+			return error(400, 'Task title is required');
+		}
+		if (title.trim().length > 500) {
+			return error(400, 'Task title must be 500 characters or less');
+		}
+		update.title = title.trim();
+	}
+	if ('is_complete' in body) {
+		const { is_complete } = body;
+		if (typeof is_complete !== 'boolean') {
+			return error(400, 'Task completion state must be a boolean');
+		}
+		update.is_complete = is_complete;
+	}
+	if (!('title' in update) && !('is_complete' in update)) {
+		return error(400, 'No task changes provided');
 	}
 
 	const { data: task, error: taskError } = await locals.supabase
 		.from('tasks')
-		.update({ is_complete })
+		.update(update)
 		.eq('id', params.taskId)
 		.eq('list_id', params.id)
 		.eq('deleted', false)
