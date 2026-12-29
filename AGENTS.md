@@ -1,5 +1,6 @@
 ## Project Configuration
 
+- Never modify README.md. Treat it as read-only, even when documentation updates are requested.
 - **Language**: TypeScript
 - **Package Manager**: npm
 - **Add-ons**: prettier, eslint, vitest, playwright, tailwindcss, enhanced-img, sveltekit-adapter, mdsvex, ai-tools

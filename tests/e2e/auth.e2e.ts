@@ -75,7 +75,7 @@ test('entry redirects according to session, persists on reload and sign-out prot
 	await page.goto(origin);
 	await expect(page).toHaveURL(`${origin}/lists`);
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Your Lists' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Create a new list' })).toBeVisible();
 	await page.goto(`${origin}/auth`);
 	await expect(page).toHaveURL(`${origin}/lists`);
 	await page.getByRole('button', { name: 'Sign out' }).click();

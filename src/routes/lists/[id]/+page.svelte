@@ -1,7 +1,6 @@
 <script lang="ts">
 	// TODO: invalidateAll is deprecated
 	import { goto, invalidateAll } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { fly, fade, slide } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import type { PageData } from './$types';
@@ -480,7 +479,7 @@
 								{/if}
 							</button>
 							<a
-								href={resolve('/lists/[id]/tasks/[taskId]/edit', { id: listId, taskId: task.id })}
+								href={`/lists/${listId}/tasks/${task.id}/edit`}
 								class={[
 									'flex-1 font-semibold text-slate-900 hover:underline',
 									{ 'line-through': task.is_complete, 'text-slate-400': task.is_complete }
@@ -527,7 +526,7 @@
 									<span class="font-bold text-white">✓</span>
 								</button>
 								<a
-									href={resolve('/lists/[id]/tasks/[taskId]/edit', { id: listId, taskId: task.id })}
+									href={`/lists/${listId}/tasks/${task.id}/edit`}
 									class="flex-1 font-semibold text-slate-400 line-through hover:underline"
 								>
 									{task.title}
