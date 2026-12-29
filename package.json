@@ -19,7 +19,7 @@
     "test:unit": "vitest",
     "test:db": "vitest --run --config vitest.db.config.ts",
     "test": "npm run test:unit -- --run && npm run test:e2e",
-    "test:e2e": "playwright install && playwright test"
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

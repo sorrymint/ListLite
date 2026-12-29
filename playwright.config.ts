@@ -8,6 +8,6 @@ export default defineConfig({
 	reporter: [
 		['list'],
 		['json', { outputFile: 'test-results.json' }],
-		['html', { onlyFailures: true }]
+		['html']
 	]
 });
