@@ -28,3 +28,13 @@ test-results
 
 # VS Code
 .vscode
+
+# Playwright Reports
+playwright-report
+playwright-report/index.html
+
+# Playwright
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/

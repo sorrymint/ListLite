@@ -1,6 +1,7 @@
 <script lang="ts">
 	// TODO: invalidateAll is deprecated
 	import { goto, invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { fly, fade, slide } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import type { PageData } from './$types';
@@ -478,14 +479,15 @@
 									<span class="font-bold text-white">✓</span>
 								{/if}
 							</button>
-							<span
+							<a
+								href={resolve('/lists/[id]/tasks/[taskId]/edit', { id: listId, taskId: task.id })}
 								class={[
-									'flex-1 font-semibold text-slate-900',
+									'flex-1 font-semibold text-slate-900 hover:underline',
 									{ 'line-through': task.is_complete, 'text-slate-400': task.is_complete }
 								]}
 							>
 								{task.title}
-							</span>
+							</a>
 							<button
 								onclick={() => deleteTask(task.id)}
 								disabled={!!busyTaskAction}
@@ -524,9 +526,12 @@
 								>
 									<span class="font-bold text-white">✓</span>
 								</button>
-								<span class="flex-1 font-semibold text-slate-400 line-through">
+								<a
+									href={resolve('/lists/[id]/tasks/[taskId]/edit', { id: listId, taskId: task.id })}
+									class="flex-1 font-semibold text-slate-400 line-through hover:underline"
+								>
 									{task.title}
-								</span>
+								</a>
 								<button
 									onclick={() => deleteTask(task.id)}
 									disabled={!!busyTaskAction}

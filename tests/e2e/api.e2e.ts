@@ -377,6 +377,56 @@ test('malformed task updates and missing resources do not mutate other tasks', a
 	expect(allTasks).toEqual([{ id: t.id }]);
 });
 
+test('task title updates validate input and enforce list access', async ({
+	browser,
+	page,
+	users
+}) => {
+	const owner = await users.create('title-owner');
+	const collaborator = await users.create('title-member');
+	const outsider = await users.create('title-outsider');
+	const l = await list(users.admin, owner.id);
+	const otherList = await list(users.admin, owner.id, 'Other list');
+	const t = await task(users.admin, l.id);
+	const otherTask = await task(users.admin, otherList.id);
+	await member(users.admin, l.id, collaborator.id);
+	await users.signIn(page, owner);
+	const memberRequest = await actor(browser, (p) => users.signIn(p, collaborator));
+	const outsiderRequest = await actor(browser, (p) => users.signIn(p, outsider));
+	const path = `/api/lists/${l.id}/tasks/${t.id}`;
+
+	for (const title of ['', '   ', null, 123, 'x'.repeat(501)]) {
+		expect((await page.request.patch(url(path), { data: { title } })).status()).toBe(400);
+	}
+	expect((await page.request.patch(url(path), { data: {} })).status()).toBe(400);
+	expect(
+		(await page.request.patch(url(path), { data: { title: 'No', is_complete: 'yes' } })).status()
+	).toBe(400);
+	expect((await outsiderRequest.patch(url(path), { data: { title: 'No' } })).status()).toBe(403);
+	expect(
+		(
+			await page.request.patch(url(`/api/lists/${l.id}/tasks/${otherTask.id}`), {
+				data: { title: 'No' }
+			})
+		).status()
+	).toBe(404);
+	expect((await page.request.patch(url(path), { data: { title: 'x'.repeat(500) } })).status()).toBe(
+		200
+	);
+	const response = await memberRequest.patch(url(path), { data: { title: '  Updated task  ' } });
+	expect(response.status()).toBe(200);
+	expect(await response.json()).toMatchObject({ title: 'Updated task', is_complete: false });
+	expect((await page.request.delete(url(path))).status()).toBe(200);
+	expect((await page.request.patch(url(path), { data: { title: 'No' } })).status()).toBe(404);
+	const { data: stored, error } = await users.admin
+		.from('tasks')
+		.select('title, is_complete')
+		.eq('id', t.id)
+		.single();
+	expect(error).toBeNull();
+	expect(stored).toEqual({ title: 'Updated task', is_complete: false });
+});
+
 test('restore rejects expired tasks and accepts tasks just inside retention', async ({
 	page,
 	users
