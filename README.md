@@ -64,6 +64,9 @@ The local Auth rate limits may need increasing for a complete suite run.
 Some tests intentionally describe behavior that is not yet implemented; see
 `TESTING-PLAN.md` for verified coverage, known failures, and remaining gaps.
 
+The GitHub Actions Playwright workflow starts an isolated local Supabase stack and supplies its
+generated URL and keys to the build and tests. It does not require hosted Supabase secrets.
+
 To test the task retention boundary and scheduled purge against the seeded local database, run
 `npx supabase db query --file supabase/tests/soft_delete.sql`.
 
