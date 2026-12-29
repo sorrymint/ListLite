@@ -32,7 +32,7 @@ begin
 
 		select command into strict job_command
 		from cron.job
-		where jobname = 'purge-deleted-tasks' and schedule = '* * * * *' and active;
+		where jobname = 'purge-deleted-tasks' and schedule = '0 */12 * * *' and active;
 		execute job_command;
 
 		if exists (select 1 from public.tasks where id in (boundary_id, old_id)) then
