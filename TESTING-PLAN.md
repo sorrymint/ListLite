@@ -49,6 +49,19 @@ application coverage.
   recovery again reports upstream 429/5xx exchange failures as temporary errors.
 - Invite-creation HTTP failures now display an alert.
 
+### Intermittent Playwright failures
+
+On December 29, 2026, two tests failed locally and passed on a subsequent run. Their causes are
+not yet confirmed:
+
+- `src/routes/auth/reset-password/password-reset.e2e.ts`: the test expected the empty-token
+  message, but received the invalid-or-expired message. Investigate whether clearing the hidden
+  input is reliably reflected in the submitted form; inspect the request body and form state.
+- `tests/e2e/lists.e2e.ts`, "task sections open and close and input is limited to 500 characters":
+  the 500-character task was missing after reload. Investigate whether reloading immediately
+  after clicking Add interrupts the save; wait for and verify the successful save before reloading,
+  while retaining the persistence assertion.
+
 ## /
 
 The entry point redirects according to the current session.

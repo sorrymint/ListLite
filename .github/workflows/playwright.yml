@@ -18,6 +18,8 @@ jobs:
         run: npm ci
       - name: Start local Supabase
         run: npx supabase start > /dev/null
+      - name: Test scheduled task purge
+        run: npx supabase db query --file supabase/tests/soft_delete.sql
       - name: Configure Supabase environment
         run: |
           status=$(npx supabase status -o json)

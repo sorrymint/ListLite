@@ -38,3 +38,4 @@ playwright-report/index.html
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+test-results.json

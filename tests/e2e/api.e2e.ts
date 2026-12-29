@@ -458,28 +458,6 @@ test('restore rejects expired tasks and accepts tasks just inside retention', as
 	expect(data?.deleted).toBe(false);
 });
 
-test('scheduled purge removes a test-created task past the retention period', async ({ users }) => {
-	test.setTimeout(120_000);
-	const owner = await users.create('api-purge-owner');
-	const l = await list(users.admin, owner.id);
-	const expired = await task(users.admin, l.id, {
-		deleted: true,
-		deleted_at: new Date(Date.now() - 15 * 86400000).toISOString()
-	});
-
-	// Observe the existing once-per-minute cron job; never invoke or alter it.
-	await expect
-		.poll(
-			async () => {
-				const { data, error } = await users.admin.from('tasks').select('id').eq('id', expired.id);
-				expect(error).toBeNull();
-				return data?.length;
-			},
-			{ timeout: 90_000, intervals: [1000, 2000, 5000] }
-		)
-		.toBe(0);
-});
-
 test('invitation expiry validation, sharing and invalidation', async ({ browser, page, users }) => {
 	const owner = await users.create('api-invite-owner');
 	const collaborator = await users.create('api-invite-member');
