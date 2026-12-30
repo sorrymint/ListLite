@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { getAvatarUrls } from '#lib/server/avatar-urls.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -59,9 +60,12 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		.select('id, display_name')
 		.in('id', allMemberIds);
 
+	const avatarUrls = await getAvatarUrls(locals.supabase, allMemberIds);
+
 	const membersList = allMemberIds.map(id => ({
 		user_id: id,
-		profiles: profiles?.find(p => p.id === id) || null
+		profiles: profiles?.find(p => p.id === id) || null,
+		avatar_url: avatarUrls.get(id) ?? null
 	}));
 
 	const isOwner = list.owner_id === data.user.id;

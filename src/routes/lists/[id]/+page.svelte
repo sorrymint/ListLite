@@ -4,6 +4,7 @@
 	import { fly, fade, slide } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import type { PageData } from './$types';
+	import Avatar from '#lib/Avatar.svelte';
 
 	interface Task {
 		id: string;
@@ -20,6 +21,7 @@
 	interface Member {
 		user_id: string;
 		profiles: { display_name: string; id: string } | null;
+		avatar_url: string | null;
 	}
 
 	let { data }: { data: PageData } = $props();
@@ -46,6 +48,13 @@
 	const listId = $derived(data.list.id);
 	const listName = $derived(data.list.name);
 	const members = $derived(data.members as Member[]);
+
+	// Load pictures with the page: their signed URLs may expire before the members panel is opened.
+	$effect(() => {
+		for (const member of members) {
+			if (member.avatar_url) new Image().src = member.avatar_url;
+		}
+	});
 
 	class TaskRequestError extends Error {}
 
@@ -332,13 +341,18 @@
 				<div class="space-y-2">
 					{#each members as member (member.user_id)}
 						<div class="flex items-center justify-between">
-							<div>
-								<span class="font-semibold text-slate-900"
-									>{member.profiles?.display_name || 'Unknown'}</span
-								>
-								{#if member.user_id === data.list.owner_id}
-									<span class="ml-2 text-xs font-semibold text-slate-500">owner</span>
-								{/if}
+							<div class="flex items-center gap-3">
+								<div class="rounded-full bg-slate-200">
+									<Avatar url={member.avatar_url} />
+								</div>
+								<div>
+									<span class="font-semibold text-slate-900"
+										>{member.profiles?.display_name || 'Unknown'}</span
+									>
+									{#if member.user_id === data.list.owner_id}
+										<span class="ml-2 text-xs font-semibold text-slate-500">owner</span>
+									{/if}
+								</div>
 							</div>
 							{#if isOwner && member.user_id !== userId && member.user_id !== data.list.owner_id}
 								<button

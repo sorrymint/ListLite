@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import sharp from 'sharp';
 import { test, expect, type TestUser } from './fixtures';
 
 async function list(admin: SupabaseClient, owner: TestUser, name = 'Shared errands') {
@@ -653,6 +654,42 @@ test('members and invite panels are exclusive and enforce owner controls', async
 	await memberPage.goto(`/lists/${target.id}`);
 	await expect(memberPage.getByRole('heading', { name: 'Shared errands' })).toHaveCount(0);
 	await context.close();
+});
+
+test('members view shows collaborator pictures loaded with the page', async ({ page, users }) => {
+	const owner = await users.create('owner');
+	const shared = await users.create('member');
+	const target = await list(users.admin, owner);
+	await member(users.admin, target.id, shared);
+	const path = `${shared.id}/${randomUUID()}.webp`;
+	const picture = await sharp({
+		create: { width: 250, height: 250, channels: 3, background: '#ff00aa' }
+	})
+		.webp()
+		.toBuffer();
+	const upload = await users.admin.storage
+		.from('profile-pictures')
+		.upload(path, picture, { contentType: 'image/webp' });
+	expect(upload.error).toBeNull();
+	const update = await users.admin
+		.from('profiles')
+		.update({ avatar_path: path })
+		.eq('id', shared.id);
+	expect(update.error).toBeNull();
+	await users.signIn(page, owner);
+	const pictureRequests: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('/storage/v1/')) pictureRequests.push(request.url());
+	});
+	await page.goto(`/lists/${target.id}`);
+	await page.waitForLoadState('networkidle');
+	expect(pictureRequests).toHaveLength(1);
+	await page.getByRole('button', { name: 'Members', exact: true }).click();
+	const images = page.getByRole('region', { name: 'Members' }).locator('img');
+	await expect(images).toHaveCount(1);
+	await expect(images).toHaveJSProperty('naturalWidth', 250);
+	// No second request, so an expired signed URL cannot break the opened panel.
+	expect(pictureRequests).toHaveLength(1);
 });
 
 test('owner removes a member and revokes access', async ({ page, browser, users }) => {

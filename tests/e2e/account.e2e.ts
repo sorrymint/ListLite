@@ -116,6 +116,11 @@ test('uploads and saves a profile picture, then shows it after reloading', async
 	await expect(page.getByRole('img', { name: 'Your avatar' })).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('img', { name: 'Your avatar' })).toBeVisible();
+	await page.goto(`${origin}/lists`);
+	await expect(
+		page.getByRole('link', { name: 'Account settings' }).locator('img')
+	).toHaveJSProperty('naturalWidth', 250);
+	await page.goto(`${origin}/account`);
 
 	const { data: profile, error } = await users.admin
 		.from('profiles')

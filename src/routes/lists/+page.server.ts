@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { getAvatarUrls } from '#lib/server/avatar-urls.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -19,8 +20,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 		error(500, 'Could not load lists');
 	}
 
+	const avatarUrls = await getAvatarUrls(locals.supabase, [data.user.id]);
+
 	return {
 		user: data.user,
-		lists
+		lists,
+		avatarUrl: avatarUrls.get(data.user.id) ?? null
 	};
 };
