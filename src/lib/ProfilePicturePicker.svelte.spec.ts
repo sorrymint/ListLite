@@ -58,3 +58,108 @@ it('retains the original image and normalized crop as the selection changes', as
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	expect(latest()).toBeNull();
 });
+
+async function jpegWithOrientation(width: number, height: number, orientation: number) {
+	const canvas = document.createElement('canvas');
+	canvas.width = width;
+	canvas.height = height;
+	const context = canvas.getContext('2d');
+	if (!context) throw new Error('Canvas is unavailable.');
+	context.fillStyle = 'red';
+	context.fillRect(0, 0, width, height);
+	const jpeg = await new Promise<Blob>((resolve, reject) =>
+		canvas.toBlob(
+			(result) => (result ? resolve(result) : reject(new Error('JPEG creation failed'))),
+			'image/jpeg'
+		)
+	);
+	const exif = new Uint8Array([
+		0xff,
+		0xe1,
+		0x00,
+		0x22,
+		0x45,
+		0x78,
+		0x69,
+		0x66,
+		0x00,
+		0x00,
+		0x49,
+		0x49,
+		0x2a,
+		0x00,
+		0x08,
+		0x00,
+		0x00,
+		0x00,
+		0x01,
+		0x00,
+		0x12,
+		0x01,
+		0x03,
+		0x00,
+		0x01,
+		0x00,
+		0x00,
+		0x00,
+		orientation,
+		0x00,
+		0x00,
+		0x00,
+		0x00,
+		0x00,
+		0x00,
+		0x00
+	]);
+	return new File([jpeg.slice(0, 2), exif, jpeg.slice(2)], 'oriented.jpg', { type: 'image/jpeg' });
+}
+
+it.each([
+	...Array.from({ length: 8 }, (_, index) => ({ orientation: index + 1, width: 840, height: 480 })),
+	{ orientation: 1, width: 8192, height: 137 }
+])(
+	'reports the visible selection for orientation $orientation and $width × $height',
+	async ({ orientation, width, height }) => {
+		const onselectionchange = vi.fn<(selection: ProfilePictureSelection | null) => void>();
+		const { container } = render(ProfilePicturePicker, { onselectionchange });
+		container.style.width = '590px';
+		await page
+			.getByLabelText('Choose picture')
+			.upload(await jpegWithOrientation(width, height, orientation));
+		const latest = () => onselectionchange.mock.lastCall?.[0];
+		await expect.poll(() => latest()?.crop).toBeDefined();
+
+		function checkSelection() {
+			const image = container.querySelector('img');
+			const area = container.querySelector('[data-testid="cropper"]');
+			if (!image || !area || !latest()) throw new Error('Cropper selection is not ready.');
+			const bounds = image.getBoundingClientRect();
+			const frame = area.getBoundingClientRect();
+			const x = Math.max(0, (frame.left - bounds.left) / bounds.width);
+			const y = Math.max(0, (frame.top - bounds.top) / bounds.height);
+			const crop = latest()!.crop;
+			expect(crop.x).toBeCloseTo(x, 3);
+			expect(crop.y).toBeCloseTo(y, 3);
+			expect(crop.width).toBeCloseTo(
+				Math.min(1, (frame.right - bounds.left) / bounds.width) - x,
+				3
+			);
+			expect(crop.height).toBeCloseTo(
+				Math.min(1, (frame.bottom - bounds.top) / bounds.height) - y,
+				3
+			);
+			const selectedWidth = crop.width * image.naturalWidth;
+			const selectedHeight = crop.height * image.naturalHeight;
+			expect(Math.abs(selectedWidth - selectedHeight)).toBeLessThanOrEqual(
+				Math.max(2, 0.02 * Math.max(selectedWidth, selectedHeight))
+			);
+		}
+
+		checkSelection();
+		const previous = latest()!.crop.width;
+		await page.getByLabelText('Zoom').fill('2');
+		await expect.poll(() => latest()?.crop.width).not.toBe(previous);
+		await page.getByRole('button', { name: 'Move left' }).click();
+		checkSelection();
+	}
+);

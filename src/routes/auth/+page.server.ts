@@ -1,6 +1,8 @@
 import { SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL } from '$app/env/private';
 import { createClient, isAuthSessionMissingError } from '@supabase/supabase-js';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { isLocalSupabase } from '#lib/server/local-supabase.js';
+import { removeUserProfilePictures } from '#lib/server/profile-picture-cleanup.js';
 import type { Actions, PageServerLoad } from './$types';
 
 function safeRedirect(value: FormDataEntryValue | null): string {
@@ -61,6 +63,14 @@ export const actions: Actions = {
 		const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 			auth: { autoRefreshToken: false, persistSession: false }
 		});
+		if (isLocalSupabase(SUPABASE_URL)) {
+			try {
+				await removeUserProfilePictures(supabaseAdmin, data.user.id);
+			} catch (cleanupError) {
+				console.error('Profile picture cleanup before account deletion failed:', cleanupError);
+				error(500, 'Could not remove your profile pictures. Please try again.');
+			}
+		}
 		const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(data.user.id);
 		if (deleteError) {
 			console.error('Supabase account deletion failed:', deleteError);

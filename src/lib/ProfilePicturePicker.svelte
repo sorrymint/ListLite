@@ -7,23 +7,41 @@
 
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import Cropper, { type OnCropCompleteEvent } from 'svelte-easy-crop';
+	import Cropper from 'svelte-easy-crop';
 
 	let {
-		onselectionchange
-	}: { onselectionchange: (selection: ProfilePictureSelection | null) => void } = $props();
+		onselectionchange,
+		onsave,
+		saving = false,
+		progress = 0,
+		processing = false,
+		avatarUrl = null
+	}: {
+		onselectionchange: (selection: ProfilePictureSelection | null) => void;
+		onsave?: () => Promise<boolean>;
+		saving?: boolean;
+		progress?: number;
+		processing?: boolean;
+		avatarUrl?: string | null;
+	} = $props();
 
 	let imageUrl = $state('');
 	let error = $state('');
 	let crop = $state({ x: 0, y: 0 });
 	let zoom = $state(1);
+	let hasCrop = $state(false);
+	let failedAvatarUrl = $state<string | null>(null);
 	let cropContainer: HTMLDivElement | undefined;
 	let selectedFile: File | null = null;
 	let selectionVersion = 0;
+	let pendingCapture: number | undefined;
 
 	function clearImage() {
 		selectionVersion += 1;
+		if (pendingCapture !== undefined) cancelAnimationFrame(pendingCapture);
+		pendingCapture = undefined;
 		selectedFile = null;
+		hasCrop = false;
 		onselectionchange(null);
 		if (imageUrl) URL.revokeObjectURL(imageUrl);
 		imageUrl = '';
@@ -34,6 +52,10 @@
 	function cancelSelection() {
 		clearImage();
 		error = '';
+	}
+
+	async function saveSelection() {
+		if (onsave && (await onsave())) cancelSelection();
 	}
 
 	function selectImage(event: Event) {
@@ -72,33 +94,47 @@
 		image.src = url;
 	}
 
-	function captureCrop({ percent }: OnCropCompleteEvent) {
-		if (!selectedFile) return;
-		const { x, y, width, height } = percent;
-		if (
-			![x, y, width, height].every(Number.isFinite) ||
-			x < 0 ||
-			y < 0 ||
-			x >= 100 ||
-			y >= 100 ||
-			width <= 0 ||
-			height <= 0 ||
-			x + width > 100.000001 ||
-			y + height > 100.000001
-		) {
-			onselectionchange(null);
-			error = 'The image selection could not be calculated. Choose the image again.';
-			return;
-		}
-		error = '';
-		onselectionchange({
-			file: selectedFile,
-			crop: {
-				x: x / 100,
-				y: y / 100,
-				width: Math.min(width, 100 - x) / 100,
-				height: Math.min(height, 100 - y) / 100
+	function captureCrop() {
+		if (pendingCapture !== undefined) cancelAnimationFrame(pendingCapture);
+		pendingCapture = requestAnimationFrame(() => {
+			pendingCapture = undefined;
+			const image = cropContainer?.querySelector('img');
+			const area = cropContainer?.querySelector('[data-testid="cropper"]');
+			if (!selectedFile || !image || !area) return;
+			const bounds = image.getBoundingClientRect();
+			const frame = area.getBoundingClientRect();
+			const dx =
+				bounds.width >= frame.width
+					? Math.min(0, frame.left - bounds.left) + Math.max(0, frame.right - bounds.right)
+					: 0;
+			const dy =
+				bounds.height >= frame.height
+					? Math.min(0, frame.top - bounds.top) + Math.max(0, frame.bottom - bounds.bottom)
+					: 0;
+			if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+				crop = { x: crop.x + dx, y: crop.y + dy };
+				captureCrop();
+				return;
 			}
+			const x = Math.max(0, (frame.left - bounds.left) / bounds.width);
+			const y = Math.max(0, (frame.top - bounds.top) / bounds.height);
+			const width = Math.min(1, (frame.right - bounds.left) / bounds.width) - x;
+			const height = Math.min(1, (frame.bottom - bounds.top) / bounds.height) - y;
+			if (
+				![x, y, width, height].every(Number.isFinite) ||
+				x >= 1 ||
+				y >= 1 ||
+				width <= 0 ||
+				height <= 0
+			) {
+				hasCrop = false;
+				onselectionchange(null);
+				error = 'The image selection could not be calculated. Choose the image again.';
+				return;
+			}
+			error = '';
+			hasCrop = true;
+			onselectionchange({ file: selectedFile, crop: { x, y, width, height } });
 		});
 	}
 
@@ -124,14 +160,20 @@
 
 <p class="block text-sm font-semibold text-slate-900">Profile picture</p>
 <div class="mt-2 flex items-center gap-4">
-	<div
-		class="flex size-16 items-center justify-center rounded-full bg-slate-100 text-slate-400"
-		aria-hidden="true"
-	>
-		<svg class="size-8" viewBox="0 0 24 24" fill="currentColor">
-			<circle cx="12" cy="8" r="4" />
-			<path d="M20 21a8 8 0 0 0-16 0" />
-		</svg>
+	<div class="flex size-16 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+		{#if avatarUrl && avatarUrl !== failedAvatarUrl}
+			<img
+				src={avatarUrl}
+				alt="Your avatar"
+				class="size-16 rounded-full object-cover"
+				onerror={() => (failedAvatarUrl = avatarUrl)}
+			/>
+		{:else}
+			<svg class="size-8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+				<circle cx="12" cy="8" r="4" />
+				<path d="M20 21a8 8 0 0 0-16 0" />
+			</svg>
+		{/if}
 	</div>
 	<label
 		class="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 focus-within:ring-2 focus-within:ring-blue-600 hover:bg-slate-50"
@@ -141,19 +183,23 @@
 			type="file"
 			accept="image/jpeg,image/png,image/webp"
 			class="sr-only"
+			disabled={saving}
 			onchange={selectImage}
 		/>
 	</label>
 </div>
 <p class="mt-2 text-sm text-slate-600">JPEG, PNG, or WebP, up to 25 MiB.</p>
+{#if avatarUrl && avatarUrl === failedAvatarUrl}
+	<p role="alert" class="mt-2 text-sm text-red-700">
+		Could not load your profile picture. Refresh the page to try again.
+	</p>
+{/if}
 {#if error}
 	<p role="alert" class="mt-2 text-sm text-red-700">{error}</p>
 {/if}
 {#if imageUrl}
 	<div class="mt-4 space-y-4">
-		<p class="text-sm text-slate-600">
-			Preview only. Your picture will not be uploaded or saved yet.
-		</p>
+		<p class="text-sm text-slate-600">Your picture will be uploaded only when you save it.</p>
 		<div
 			{@attach (element) => {
 				cropContainer = element;
@@ -169,21 +215,25 @@
 		<div class="flex flex-wrap gap-2" aria-label="Move image">
 			<button
 				type="button"
+				disabled={saving}
 				class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"
 				onclick={() => clampPosition(crop.x, crop.y - 10)}>Move up</button
 			>
 			<button
 				type="button"
+				disabled={saving}
 				class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"
 				onclick={() => clampPosition(crop.x - 10, crop.y)}>Move left</button
 			>
 			<button
 				type="button"
+				disabled={saving}
 				class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"
 				onclick={() => clampPosition(crop.x + 10, crop.y)}>Move right</button
 			>
 			<button
 				type="button"
+				disabled={saving}
 				class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"
 				onclick={() => clampPosition(crop.x, crop.y + 10)}>Move down</button
 			>
@@ -195,6 +245,7 @@
 				min="1"
 				max="3"
 				step="0.05"
+				disabled={saving}
 				value={zoom}
 				oninput={changeZoom}
 				class="mt-2 block w-full"
@@ -203,16 +254,33 @@
 		<div class="flex flex-wrap gap-2">
 			<button
 				type="button"
-				disabled
-				class="cursor-not-allowed rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-60"
+				disabled={!onsave || !hasCrop || saving}
+				onclick={saveSelection}
+				class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
 			>
-				Save picture (coming soon)
+				Save picture
 			</button>
 			<button
 				type="button"
+				disabled={saving}
 				class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
 				onclick={cancelSelection}>Cancel</button
 			>
 		</div>
+		{#if saving}
+			{#if processing}
+				<p role="status" class="text-sm text-slate-700">Processing picture...</p>
+			{:else}
+				<label class="block text-sm text-slate-700">
+					Uploading picture: {progress}%
+					<progress class="mt-2 block w-full" max="100" value={progress}></progress>
+				</label>
+			{/if}
+		{/if}
+		{#if !onsave}
+			<p class="text-sm text-slate-600">
+				Saving profile pictures is currently available only locally.
+			</p>
+		{/if}
 	</div>
 {/if}

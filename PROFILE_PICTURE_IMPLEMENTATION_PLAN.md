@@ -29,18 +29,34 @@ area visually without creating a cropped file or uploading until confirmation.
 Test each step as it is built. Do not ship until permissions, cleanup, and
 account deletion are complete.
 
+**Current status:** Saving works against local Supabase only. Remote saving is
+disabled until the outstanding lifecycle, security, and deployment work is
+complete. Local account deletion removes the user's stored pictures, but
+concurrent deletion/upload and retry behavior still need production hardening.
+
 ### 1. Prototype selection coordinates and server processing
 
-- [X] Use `svelte-easy-crop` 5.x to visually select an area with `aspect` set
-  to `1`. The browser does not create a cropped image.
-- [ ] Send the original and selection coordinates for server processing.
-- [X] Capture `oncropcomplete` percentage coordinates and retain them with the
-  original file as `{ x, y, width, height }` fractions of the displayed image,
-  each in the range 0–1. Width and height are relative to different image
-  dimensions, so they need not be numerically equal for a square selection.
-- [ ] Verify that the normalized coordinates correspond to the fully oriented
-  source image for EXIF-rotated photos and define the server-side contract and
-  rounding rules before connecting the upload.
+- [x] Use `svelte-easy-crop` 5.x to visually select an area with `aspect` set
+      to `1`. The browser does not create a cropped image.
+- [x] Send the original and selection coordinates for server processing locally.
+- [x] Capture rendered image and selection geometry after `oncropcomplete` and retain it with the
+      original file as `{ x, y, width, height }` fractions of the displayed image,
+      each in the range 0–1. Width and height are relative to different image
+      dimensions, so they need not be numerically equal for a square selection.
+- [x] Add a server-only Sharp processing prototype and tests. It decodes the
+      first frame, applies EXIF orientation, extracts a square, and produces a
+      metadata-free 250 × 250 WebP while preserving transparency. It rejects
+      inputs over 25 MiB, 40 million decoded pixels, or 16,384 pixels per side.
+- [x] Compare browser-rendered and server-cropped pixels for all eight EXIF
+      orientations using generated JPEG images and crops at opposite boundaries.
+- [x] Verify actual picker previews against server crops for all eight EXIF
+      orientations, a panoramic image, and the supplied cat photo.
+- [ ] Confirm the prototype's coordinate and rounding contract with the picker:
+      reject non-square selections differing by more than two source pixels or 2%,
+      whichever is larger; round the shorter side to the nearest pixel; center it
+      on the selection and clamp it to the oriented image. The tolerance may
+      reject valid selections on extremely narrow or panoramic images, where
+      browser layout rounding is proportionally larger.
 - Prove that the server applies the same selection, including EXIF-rotated
   phone photos, different aspect ratios, and rounding at image boundaries.
   Verify that Sharp's native binary works in a Vercel preview deployment.
@@ -49,6 +65,8 @@ account deletion are complete.
 
 ### 2. Storage and database
 
+- [x] Implement the following storage/database configuration locally and test
+      staging ownership, denied client writes, and authorized final-image reads:
 - Add a nullable `avatar_path` column to `public.profiles`. Keep the existing
   profile visibility rules; do not make profile images public.
 - Add private staging and final avatar buckets. Configure the staging bucket
@@ -71,6 +89,8 @@ account deletion are complete.
 
 ### 3. Server processing
 
+- [x] Implement the authenticated local processing and conditional replacement
+      flow below; comprehensive failure and concurrency tests remain outstanding.
 - Add an authenticated SvelteKit endpoint or action. Verify the session with
   `getUser()`, derive the user ID server-side, and retrieve only that user's
   staged object.
@@ -96,14 +116,16 @@ account deletion are complete.
 
 ### 4. Account UI and upload
 
-- [X] Add a local-only image picker for JPEG, PNG, and WebP files up to
-  25 MiB, with validation and an error for images that cannot be opened.
-- [X] Add a square crop preview with drag, keyboard-accessible positioning and
-  zoom controls, and cancellation. The preview is not uploaded or saved.
-- [X] Show a disabled “Save picture (coming soon)” button in the picker.
-- [X] Capture the original file and selected coordinates in client state, and
-  test updates from positioning, dragging, and zoom.
-- [ ] Submit the coordinates to the server and verify the submitted values.
+- [x] Add a local-only image picker for JPEG, PNG, and WebP files up to
+      25 MiB, with validation and an error for images that cannot be opened.
+- [x] Add a square crop preview with drag, keyboard-accessible positioning and
+      zoom controls, and cancellation. The preview is not uploaded or saved.
+- [x] Enable saving for local Supabase; keep remote saving disabled.
+- [x] Capture the original file and selected coordinates in client state, and
+      test updates from positioning, dragging, and zoom.
+- [x] Submit the coordinates to the server during local saving.
+- [x] Upload via TUS with progress/retry handling, and refresh the signed
+      avatar URL on the account page.
 - Upload the original directly to the private staging bucket with the user's
   session, then send only the staging identifier and coordinates to the
   authenticated processing endpoint. Do not send the 25 MiB file through a
@@ -122,6 +144,8 @@ account deletion are complete.
 
 ### 5. Collaborator display and lifecycle
 
+- [x] Remove local staging and final objects before account deletion; a cleanup
+      failure prevents deletion. Concurrency and deletion retries need further work.
 - Extend the existing list-member profile query and UI to display collaborators'
   avatars under the same authorization rules. Do not expose originals.
 - Delete staged originals after processing or cancellation. Add a reliable,
@@ -136,12 +160,16 @@ account deletion are complete.
 
 ## Verification
 
-- [X] Playwright covers selection, invalid/oversized/unopenable images, local
-  preview, positioning, zoom, cancellation, and the disabled save button.
-- [X] Browser component test covers normalized coordinates for landscape and
-  portrait images, positioning, drag, zoom, replacement, and cancellation.
-- [X] Ran the focused account Playwright tests, `npm run check`, and the
-  production build for the UI-only implementation.
+- [x] Playwright covers selection, invalid/oversized/unopenable images, local
+      preview, positioning, zoom, cancellation, saving, replacement, reload, and
+      account-deletion cleanup.
+- [x] Browser component test covers normalized coordinates for landscape and
+      portrait images, positioning, drag, zoom, replacement, and cancellation.
+- [x] Server tests cover orientation, image boundaries, malformed input, size
+      limits, output metadata, transparency, first-frame behavior, and upscaling.
+      An additional optional test uses `tests/fixtures/profile-picture/cat.jpg`.
+- [x] Ran focused account and crop Playwright tests, local storage permission
+      tests, processor/picker tests, `npm run check`, and the local production build.
 - Unit tests: crop coordinates and rounding, orientation, exact 250 × 250 WebP
   output, metadata stripping, transparency, first-frame behavior, small images,
   and invalid, oversized, malformed, or excessive-pixel inputs.
