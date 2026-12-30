@@ -22,11 +22,71 @@ test('account settings show the signed-in email and navigation', async ({ page, 
 	await page.goto(`${origin}/account`);
 	await expect(page.getByRole('heading', { name: 'Account Settings' })).toBeVisible();
 	await expect(page.getByText(user.email, { exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Upload picture (Coming soon)' })).toBeDisabled();
+	await expect(page.getByLabel('Choose picture')).toBeEnabled();
 	await page.reload();
 	await expect(page.getByText(user.email, { exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Back to Lists' }).click();
 	await expect(page).toHaveURL(`${origin}/lists`);
+});
+
+test('profile picture selection validates, previews and cancels without uploading', async ({
+	page,
+	users
+}) => {
+	const user = await users.create('account-picture');
+	await users.signIn(page, user);
+	await page.goto(`${origin}/account`);
+	const picker = page.getByLabel('Choose picture');
+
+	await picker.setInputFiles({
+		name: 'not-an-image.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('not an image')
+	});
+	await expect(page.getByRole('alert')).toHaveText('Choose a JPEG, PNG, or WebP image.');
+	await picker.setInputFiles({
+		name: 'large.png',
+		mimeType: 'image/png',
+		buffer: Buffer.alloc(25 * 1024 * 1024 + 1)
+	});
+	await expect(page.getByRole('alert')).toHaveText('Choose an image no larger than 25 MiB.');
+	await picker.setInputFiles({
+		name: 'broken.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from('not an image')
+	});
+	await expect(page.getByRole('alert')).toHaveText(
+		'This image could not be opened. Choose another image.'
+	);
+
+	const png = await page.evaluate(() => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 400;
+		canvas.height = 200;
+		return canvas.toDataURL('image/png').split(',')[1];
+	});
+	const requests: string[] = [];
+	page.on('request', (request) => {
+		if (request.method() !== 'GET') requests.push(request.url());
+	});
+	await picker.setInputFiles({
+		name: 'picture.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from(png, 'base64')
+	});
+	await expect(
+		page.getByText('Preview only. Your picture will not be uploaded or saved yet.')
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Save picture (coming soon)' })).toBeDisabled();
+	const image = page.locator('.svelte-easy-crop-image');
+	await expect(image).toBeVisible();
+	await page.getByRole('button', { name: 'Move left' }).click();
+	await expect(image).toHaveAttribute('style', /translate\(-10px, 0px\)/);
+	await page.getByLabel('Zoom').fill('2');
+	await expect(image).toHaveAttribute('style', /scale\(2\)/);
+	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(image).toHaveCount(0);
+	expect(requests).toEqual([]);
 });
 
 test('unchecked confirmation prevents deletion and leaves account data intact', async ({
