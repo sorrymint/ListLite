@@ -277,10 +277,5 @@
 				</label>
 			{/if}
 		{/if}
-		{#if !onsave}
-			<p class="text-sm text-slate-600">
-				Saving profile pictures is currently available only locally.
-			</p>
-		{/if}
 	</div>
 {/if}

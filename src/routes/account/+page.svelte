@@ -30,7 +30,7 @@
 	async function savePicture(): Promise<boolean> {
 		const selection = pictureSelection;
 		const config = data.profilePictureConfig;
-		if (!selection || !config || saving) return false;
+		if (!selection || saving) return false;
 		saving = true;
 		processing = false;
 		progress = 0;
@@ -153,7 +153,7 @@
 					<div>
 						<ProfilePicturePicker
 							onselectionchange={(selection) => (pictureSelection = selection)}
-							onsave={data.profilePictureConfig ? savePicture : undefined}
+							onsave={savePicture}
 							avatarUrl={data.avatarUrl}
 							{saving}
 							{processing}

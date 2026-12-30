@@ -1,6 +1,4 @@
-import { SUPABASE_URL } from '$app/env/private';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isLocalSupabase } from './local-supabase.js';
 
 // Avatars are decorative, so failures are logged and the affected users get no URL.
 export async function getAvatarUrls(
@@ -8,8 +6,6 @@ export async function getAvatarUrls(
 	userIds: string[]
 ): Promise<Map<string, string>> {
 	const urls = new Map<string, string>();
-	if (!isLocalSupabase(SUPABASE_URL)) return urls;
-
 	const { data: profiles, error: profileError } = await supabase
 		.from('profiles')
 		.select('id, avatar_path')

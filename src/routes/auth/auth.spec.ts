@@ -81,12 +81,18 @@ describe('delete account', () => {
 			.mockResolvedValue({ error: null });
 		const fetch = vi
 			.spyOn(globalThis, 'fetch')
-			.mockResolvedValue(new Response('{}', { status: 200 }));
+			.mockImplementation(
+				async (input) => new Response(String(input).includes('/storage/') ? '[]' : '{}')
+			);
 
 		await expect(actions.deleteAccount(request)).rejects.toMatchObject({
 			status: 303,
 			location: '/auth'
 		});
+		expect(fetch).toHaveBeenCalledWith(
+			expect.stringContaining('/storage/v1/object/list/profile-pictures'),
+			expect.any(Object)
+		);
 		expect(fetch).toHaveBeenCalledWith(
 			expect.stringContaining('/auth/v1/admin/users/00000000-0000-4000-8000-000000000001'),
 			expect.any(Object)

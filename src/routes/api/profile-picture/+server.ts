@@ -2,7 +2,6 @@ import { SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL } from '$app/env/private';
 import { createClient } from '@supabase/supabase-js';
 import { error, json } from '@sveltejs/kit';
 import { randomUUID } from 'node:crypto';
-import { isLocalSupabase } from '#lib/server/local-supabase.js';
 import { processProfilePicture, ProfilePictureError } from '#lib/server/profile-picture.js';
 import type { RequestHandler } from './$types';
 
@@ -11,8 +10,6 @@ const FINAL_BUCKET = 'profile-pictures';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const POST: RequestHandler = async ({ locals, request }) => {
-	if (!isLocalSupabase(SUPABASE_URL))
-		error(404, 'Profile picture saving is only available locally.');
 	const { data: auth, error: authError } = await locals.supabase.auth.getUser();
 	if (authError || !auth.user) error(401, 'Not authenticated.');
 	if (!SUPABASE_SERVICE_ROLE_KEY) {

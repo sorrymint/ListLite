@@ -1,6 +1,5 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '$app/env/private';
 import { error, redirect } from '@sveltejs/kit';
-import { isLocalSupabase } from '#lib/server/local-supabase.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -8,10 +7,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	if (userError || !data.user) {
 		redirect(303, '/auth');
-	}
-
-	if (!isLocalSupabase(SUPABASE_URL)) {
-		return { user: data.user, avatarUrl: null, avatarError: null, profilePictureConfig: null };
 	}
 
 	const { data: profile, error: profileError } = await locals.supabase

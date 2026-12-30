@@ -29,10 +29,11 @@ area visually without creating a cropped file or uploading until confirmation.
 Test each step as it is built. Do not ship until permissions, cleanup, and
 account deletion are complete.
 
-**Current status:** Saving works against local Supabase only. Remote saving is
-disabled until the outstanding lifecycle, security, and deployment work is
-complete. Local account deletion removes the user's stored pictures, but
-concurrent deletion/upload and retry behavior still need production hardening.
+**Current status:** Enabled for local and remote Supabase. The profile picture
+storage migration must be applied to a project before this code is deployed
+against it. Account deletion removes the user's stored pictures. Safety work is
+deferred: concurrent deletion/upload and retry hardening, scheduled cleanup of
+abandoned and unreferenced files, and failure/concurrency tests.
 
 ### 1. Prototype selection coordinates and server processing
 
@@ -120,7 +121,7 @@ concurrent deletion/upload and retry behavior still need production hardening.
       25 MiB, with validation and an error for images that cannot be opened.
 - [x] Add a square crop preview with drag, keyboard-accessible positioning and
       zoom controls, and cancellation. The preview is not uploaded or saved.
-- [x] Enable saving for local Supabase; keep remote saving disabled.
+- [x] Enable saving for local and remote Supabase.
 - [x] Capture the original file and selected coordinates in client state, and
       test updates from positioning, dragging, and zoom.
 - [x] Submit the coordinates to the server during local saving.
