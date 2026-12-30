@@ -117,7 +117,16 @@ Verify a recovery link and set a new password.
 Account information and account actions for a signed-in user.
 
 - [x] Anonymous visitors are redirected to `/auth`; show the signed-in account information.
-- [x] Show the email, disabled "Upload picture (Coming soon)" control and Back to Lists link.
+- [x] Show the email, profile picture picker and Back to Lists link.
+- [x] Validate image selection; preview, position, zoom, cancel, save and replace a
+  picture; verify the saved picture after reload.
+- [x] Check picker and server crop agreement for EXIF orientations and panoramic
+  images; exercise crop geometry and server image validation in component and
+  unit tests.
+- [ ] Test picture removal when implemented. Cover processing, cleanup and
+  profile-update failures, concurrent uploads and account deletion, and retries.
+- [ ] Verify Sharp and a near-25 MiB upload in a Vercel preview using the target
+  Supabase configuration; local tests alone do not verify deployment.
 - [x] Require the deletion-confirmation checkbox before deleting; leave it unchecked and verify no account data changes.
 - [x] Confirm account deletion using a disposable test account.
 - [x] After deletion, verify the session is cleared, login fails, owned lists and their active and deleted tasks are removed, and memberships on other users' lists are removed.
@@ -129,6 +138,7 @@ Dashboard for lists owned by or shared with the user.
 
 - [x] Redirect anonymous visitors to `/auth`; show only the user's owned and shared lists, with the correct ownership indicators.
 - [x] Show the empty state for a user with no lists and navigate to account and individual lists.
+- [x] Display the signed-in user's picture in the account link.
 - [x] Sign out from the dashboard and verify protected pages cannot be accessed using the old session.
 - [x] Create a list with a valid name, including leading/trailing whitespace; verify the trimmed name and ownership persist after reload.
 - [x] Reject empty and whitespace-only names and names exceeding 120 characters; exercise the database limit and failure feedback.
@@ -153,6 +163,7 @@ Tasks, trash, list sharing and membership for one list.
 - [x] Verify active, deleted and empty states, including repeated delete/restore attempts and tasks belonging to a different list.
 - [x] Confirm an owner and a member can add, complete, delete and restore tasks; an outsider cannot.
 - [x] Open and close the members and invite panels; verify they are mutually exclusive and show the owner and shared members with correct permissions.
+- [x] Display a collaborator's picture in the members panel.
 - [x] As owner, generate and copy a usable seven-day invitation link and accept it in another user context; check clipboard permission failures and repeated actions.
 - [x] As owner, remove a member, including cancellation if offered; verify the removed user loses access after reload.
 - [x] As a member, leave a shared list, including cancellation if offered; verify it disappears and access is revoked.
@@ -186,7 +197,10 @@ just hidden buttons. Row-level security may make an inaccessible resource appear
 - [x] Anonymous requests to list, task, invitation and membership mutation endpoints are rejected.
 - [x] `POST /api/lists` validates names (max 120 chars), rejects oversized names and malformed JSON, and creates a list owned by the authenticated user.
 - [x] `DELETE /api/lists/[id]` permits the owner only and rejects missing or inaccessible lists.
-- [x] `POST /api/lists/[id]/tasks` and `PATCH` / `DELETE /api/lists/[id]/tasks/[taskId]` enforce membership, list/task association, validate title length (max 500 chars), and handle malformed JSON and invalid types.
+- [x] Task creation, completion, detail saves and removal enforce membership and list/task association; validate input and reject malformed JSON.
+- [x] Task detail saves require the current lock, reject invalid values and preserve task data on a lost lock.
+- [x] Lock acquisition excludes other members, hides the token, and renew/release reject invalid or replaced tokens.
+- [x] Verify list badges, local-time overdue boundaries, edit-page lock lifecycle and draft preservation through the browser.
 - [x] `POST /api/lists/[id]/tasks/[taskId]/restore` enforces membership, deletion state and the 14-day retention limit.
 - [x] `POST /api/lists/[id]/invite` is owner-only; test the default seven-day expiry, valid boundaries and rejection of nonnumeric, nonpositive and over-30-day expiry.
 - [x] `POST /api/invite/[token]` requires authentication and rejects invalid, expired and revoked invitations with accessible error announcements.
@@ -206,3 +220,9 @@ just hidden buttons. Row-level security may make an inaccessible resource appear
 Resolve the documented failures and type errors, exercise the skipped configurations, and complete
 the unchecked cases above. The existing keyboard, history, and viewport tests cover selected
 controls and pages, not the whole site. No code-coverage instrumentation has been run.
+
+Profile picture storage tests cover staging ownership, denied client writes and authorized
+collaborator reads. Further checks are needed for access changes, expired URLs, abandoned
+objects, cleanup failures and concurrent operations. The user reported applying the profile
+picture migration remotely; verify the migration and server-only service-role key in each
+target environment before deploying.

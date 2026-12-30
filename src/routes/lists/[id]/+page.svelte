@@ -1,10 +1,14 @@
 <script lang="ts">
 	// TODO: invalidateAll is deprecated
 	import { goto, invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { fly, fade, slide } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
+	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 	import Avatar from '#lib/Avatar.svelte';
+	import TaskBadges from '#lib/TaskBadges.svelte';
+	import type { TaskPriority } from '#lib/task-details.js';
 
 	interface Task {
 		id: string;
@@ -12,6 +16,10 @@
 		is_complete: boolean;
 		created_at: string;
 		updated_at: string;
+		priority: TaskPriority;
+		due_on: string | null;
+		due_at: string | null;
+		has_body: boolean;
 	}
 
 	interface DeletedTask extends Task {
@@ -42,12 +50,87 @@
 	let showInvite = $state(false);
 	let inviteLinkCopied = $state(false);
 	let confirmRemoveDialog: HTMLDialogElement;
+	let lockedDialog: HTMLDialogElement;
+	let lockHolder = $state('');
+	let now = $state<Date | null>(null);
 
 	const userId = $derived(data.user?.id);
 	const isOwner = $derived(data.isOwner);
 	const listId = $derived(data.list.id);
 	const listName = $derived(data.list.name);
 	const members = $derived(data.members as Member[]);
+
+	onMount(() => {
+		now = new Date();
+		const timer = setInterval(() => (now = new Date()), 30_000);
+		try {
+			const key = `litelist:task-lock-notice:${listId}`;
+			const notice = sessionStorage.getItem(key);
+			sessionStorage.removeItem(key);
+			if (notice) {
+				const value = JSON.parse(notice);
+				lockHolder = typeof value.holderName === 'string' ? value.holderName : 'Another member';
+				lockedDialog.showModal();
+			}
+		} catch (error) {
+			console.error('Could not show task lock notice:', error);
+			taskError = 'Could not show the task editing notice.';
+		}
+		return () => clearInterval(timer);
+	});
+
+	async function openTask(event: MouseEvent, task: Task) {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+			return;
+		event.preventDefault();
+		if (busyTaskAction) return;
+		busyTaskAction = `edit:${task.id}`;
+		taskError = '';
+		const lockPath = `/api/lists/${listId}/tasks/${task.id}/lock`;
+		const key = `litelist:task-lock:${listId}:${task.id}`;
+		let token: string | null = null;
+		try {
+			const response = await fetch(lockPath, { method: 'POST' });
+			const result = await response.json();
+			if (response.status === 409) {
+				lockHolder = typeof result.holderName === 'string' ? result.holderName : 'Another member';
+				lockedDialog.showModal();
+				return;
+			}
+			if (!response.ok || typeof result.token !== 'string') {
+				throw new Error(typeof result.message === 'string' ? result.message : 'Please try again.');
+			}
+			const acquiredToken: string = result.token;
+			token = acquiredToken;
+			sessionStorage.setItem(key, acquiredToken);
+			await goto(resolve('/lists/[id]/tasks/[taskId]/edit', { id: listId, taskId: task.id }));
+			token = null;
+		} catch (error) {
+			console.error('Could not open task:', error);
+			taskError = `Could not open task: ${error instanceof Error ? error.message : 'Please try again.'}`;
+			try {
+				sessionStorage.removeItem(key);
+			} catch (storageError) {
+				console.error('Could not clear task lock transfer:', storageError);
+			}
+		} finally {
+			if (token) {
+				try {
+					const response = await fetch(lockPath, {
+						method: 'DELETE',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ token }),
+						keepalive: true
+					});
+					if (!response.ok && response.status !== 409)
+						console.error('Could not release task lock:', response.status);
+				} catch (error) {
+					console.error('Could not release task lock:', error);
+				}
+			}
+			busyTaskAction = '';
+		}
+	}
 
 	// Load pictures with the page: their signed URLs may expire before the members panel is opened.
 	$effect(() => {
@@ -263,7 +346,7 @@
 			});
 
 			if (response.ok) {
-				goto('/lists');
+				goto(resolve('/lists'));
 			} else {
 				leaveListError = 'Could not leave list. Please try again.';
 			}
@@ -286,7 +369,7 @@
 				</div>
 				<!-- TODO: Add arrow icon -->
 				<a
-					href="/lists"
+					href={resolve('/lists')}
 					class="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
 				>
 					All Lists -&gt;
@@ -492,15 +575,16 @@
 									<span class="font-bold text-white">✓</span>
 								{/if}
 							</button>
-							<a
-								href={`/lists/${listId}/tasks/${task.id}/edit`}
-								class={[
-									'flex-1 font-semibold text-slate-900 hover:underline',
-									{ 'line-through': task.is_complete, 'text-slate-400': task.is_complete }
-								]}
-							>
-								{task.title}
-							</a>
+							<div class="min-w-0 flex-1">
+								<a
+									href={resolve('/lists/[id]/tasks/[taskId]/edit', { id: listId, taskId: task.id })}
+									onclick={(event) => openTask(event, task)}
+									class="font-semibold break-words text-slate-900 hover:underline"
+								>
+									{task.title}
+								</a>
+								<TaskBadges {task} {now} />
+							</div>
 							<button
 								onclick={() => deleteTask(task.id)}
 								disabled={!!busyTaskAction}
@@ -539,12 +623,19 @@
 								>
 									<span class="font-bold text-white">✓</span>
 								</button>
-								<a
-									href={`/lists/${listId}/tasks/${task.id}/edit`}
-									class="flex-1 font-semibold text-slate-400 line-through hover:underline"
-								>
-									{task.title}
-								</a>
+								<div class="min-w-0 flex-1">
+									<a
+										href={resolve('/lists/[id]/tasks/[taskId]/edit', {
+											id: listId,
+											taskId: task.id
+										})}
+										onclick={(event) => openTask(event, task)}
+										class="font-semibold break-words text-slate-400 line-through hover:underline"
+									>
+										{task.title}
+									</a>
+									<TaskBadges {task} {now} />
+								</div>
 								<button
 									onclick={() => deleteTask(task.id)}
 									disabled={!!busyTaskAction}
@@ -582,9 +673,10 @@
 						<li
 							class="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-4 transition-shadow hover:shadow-sm"
 						>
-							<span class="min-w-0 flex-1 font-semibold break-words text-slate-900"
-								>{task.title}</span
-							>
+							<div class="min-w-0 flex-1">
+								<span class="font-semibold break-words text-slate-900">{task.title}</span>
+								<TaskBadges {task} {now} />
+							</div>
 							<button
 								type="button"
 								onclick={() => restoreTask(task)}
@@ -599,6 +691,30 @@
 				</ul>
 			{/if}
 		</details>
+
+		<dialog
+			aria-labelledby="task-locked-heading"
+			aria-describedby="task-locked-description"
+			class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-lg bg-white p-6 shadow-xl backdrop:bg-slate-950/50"
+			{@attach (element) => {
+				lockedDialog = element;
+			}}
+		>
+			<h2 id="task-locked-heading" class="text-lg font-bold text-slate-900">
+				Task is being edited
+			</h2>
+			<p id="task-locked-description" class="mt-2 text-sm text-slate-600">
+				{lockHolder} is editing this task. Try again in a moment.
+			</p>
+			<div class="mt-6 flex justify-end">
+				<button
+					type="button"
+					onclick={() => lockedDialog.close()}
+					class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+					>OK</button
+				>
+			</div>
+		</dialog>
 
 		<dialog
 			aria-labelledby="confirm-remove-heading"

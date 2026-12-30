@@ -69,6 +69,8 @@ test('anonymous mutations are rejected without changing data', async ({ browser,
 		() => page.request.post(url(`/api/lists/${l.id}/tasks`), { data: { title: 'anonymous' } }),
 		() =>
 			page.request.patch(url(`/api/lists/${l.id}/tasks/${t.id}`), { data: { is_complete: true } }),
+		() => page.request.put(url(`/api/lists/${l.id}/tasks/${t.id}`), { data: {} }),
+		() => page.request.post(url(`/api/lists/${l.id}/tasks/${t.id}/lock`)),
 		() => page.request.delete(url(`/api/lists/${l.id}/tasks/${t.id}`)),
 		() => page.request.post(url(`/api/lists/${l.id}/tasks/${t.id}/restore`)),
 		() => page.request.post(url(`/api/lists/${l.id}/invite`), { data: {} }),
@@ -377,7 +379,7 @@ test('malformed task updates and missing resources do not mutate other tasks', a
 	expect(allTasks).toEqual([{ id: t.id }]);
 });
 
-test('task title updates validate input and enforce list access', async ({
+test('task details require a lock and enforce validation and list access', async ({
 	browser,
 	page,
 	users
@@ -394,37 +396,70 @@ test('task title updates validate input and enforce list access', async ({
 	const memberRequest = await actor(browser, (p) => users.signIn(p, collaborator));
 	const outsiderRequest = await actor(browser, (p) => users.signIn(p, outsider));
 	const path = `/api/lists/${l.id}/tasks/${t.id}`;
-
+	const lock = await page.request.post(url(`${path}/lock`));
+	expect(lock.status()).toBe(200);
+	const { token } = await lock.json();
+	const fields = {
+		title: 'Updated task',
+		body: 'Notes',
+		priority: 'high',
+		due_on: '2027-01-04',
+		due_at: null,
+		lock_token: token
+	};
 	for (const title of ['', '   ', null, 123, 'x'.repeat(501)]) {
-		expect((await page.request.patch(url(path), { data: { title } })).status()).toBe(400);
+		expect((await page.request.put(url(path), { data: { ...fields, title } })).status()).toBe(400);
+	}
+	for (const changes of [
+		{ body: 'x'.repeat(10001) },
+		{ priority: 'urgent' },
+		{ due_on: '2027-02-30' },
+		{ due_at: '2027-01-04T18:30:00Z' },
+		{ lock_token: 'invalid' }
+	]) {
+		expect((await page.request.put(url(path), { data: { ...fields, ...changes } })).status()).toBe(
+			400
+		);
 	}
 	expect((await page.request.patch(url(path), { data: {} })).status()).toBe(400);
+	expect((await page.request.patch(url(path), { data: { title: 'No' } })).status()).toBe(400);
 	expect(
 		(await page.request.patch(url(path), { data: { title: 'No', is_complete: 'yes' } })).status()
 	).toBe(400);
-	expect((await outsiderRequest.patch(url(path), { data: { title: 'No' } })).status()).toBe(403);
+	expect((await outsiderRequest.put(url(path), { data: fields })).status()).toBe(403);
+	const blocked = await memberRequest.post(url(`${path}/lock`));
+	expect(blocked.status()).toBe(409);
+	expect(await blocked.json()).toMatchObject({ holderName: 'title-owner' });
 	expect(
 		(
-			await page.request.patch(url(`/api/lists/${l.id}/tasks/${otherTask.id}`), {
-				data: { title: 'No' }
+			await page.request.put(url(`/api/lists/${l.id}/tasks/${otherTask.id}`), {
+				data: fields
 			})
 		).status()
 	).toBe(404);
-	expect((await page.request.patch(url(path), { data: { title: 'x'.repeat(500) } })).status()).toBe(
-		200
-	);
-	const response = await memberRequest.patch(url(path), { data: { title: '  Updated task  ' } });
+	expect(
+		(await page.request.put(url(path), { data: { ...fields, lock_token: randomUUID() } })).status()
+	).toBe(409);
+	const response = await page.request.put(url(path), {
+		data: { ...fields, title: '  Updated task  ' }
+	});
 	expect(response.status()).toBe(200);
-	expect(await response.json()).toMatchObject({ title: 'Updated task', is_complete: false });
+	expect(await response.json()).toEqual({ success: true });
 	expect((await page.request.delete(url(path))).status()).toBe(200);
-	expect((await page.request.patch(url(path), { data: { title: 'No' } })).status()).toBe(404);
+	expect((await page.request.put(url(path), { data: fields })).status()).toBe(404);
 	const { data: stored, error } = await users.admin
 		.from('tasks')
-		.select('title, is_complete')
+		.select('title, is_complete, body, priority, due_on')
 		.eq('id', t.id)
 		.single();
 	expect(error).toBeNull();
-	expect(stored).toEqual({ title: 'Updated task', is_complete: false });
+	expect(stored).toEqual({
+		title: 'Updated task',
+		is_complete: false,
+		body: 'Notes',
+		priority: 'high',
+		due_on: '2027-01-04'
+	});
 });
 
 test('restore rejects expired tasks and accepts tasks just inside retention', async ({

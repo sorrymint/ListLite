@@ -10,18 +10,50 @@ This document describes the completed Svelte 5 screens and components for the Li
 /                          → Redirects to /auth or /lists based on auth state
 /auth                      → Sign in / Sign up page (unauthenticated only)
 /auth/callback             → OAuth callback handler (existing)
+/account                   → Account settings and profile picture selection
 /lists                     → Dashboard showing all user's lists
 /lists/[id]                → Detail page for a single list with tasks
+/lists/[id]/tasks/[taskId]/edit → Edit task details
 /invite/[token]            → Accept invitation page
 /api/lists                 → Create list endpoint (POST)
 /api/lists/[id]            → Delete list endpoint (DELETE)
 /api/lists/[id]/tasks      → Create task endpoint (POST)
-/api/lists/[id]/tasks/[taskId] → Update/delete task endpoints (PATCH, DELETE)
+/api/lists/[id]/tasks/[taskId] → Save, complete or remove a task (PUT, PATCH, DELETE)
+/api/lists/[id]/tasks/[taskId]/lock → Acquire, renew or release an edit lock (POST, PATCH, DELETE)
 /api/lists/[id]/invite     → Generate invite link endpoint (POST)
 /api/lists/[id]/members/[userId] → Remove member endpoint (DELETE)
 /api/lists/[id]/members/leave    → Leave list endpoint (POST)
 /api/invite/[token]        → Accept invitation endpoint (POST)
+/api/profile-picture       → Process and save a staged profile picture (POST)
 ```
+
+### Profile pictures
+
+The account picker accepts JPEG, PNG, and WebP images up to 25 MiB. Users can
+position and zoom a square selection before uploading. The original is uploaded
+directly to the private `profile-picture-staging` bucket using a resumable upload;
+the server receives the upload ID and normalized crop coordinates.
+
+The authenticated endpoint validates the image and crop, applies EXIF orientation,
+and uses Sharp to produce a metadata-free 250 × 250 WebP. It stores a uniquely
+named image in the private `profile-pictures` bucket and conditionally updates
+`profiles.avatar_path`. Staged files and superseded pictures are removed after
+processing; account deletion attempts to remove the user's staged and final
+pictures before deleting the account.
+
+Processing limits images to 40 million decoded pixels and 16,384 pixels per
+side. A crop must be in bounds and square within two source pixels or 2%,
+whichever is larger; the server rounds and clamps the selected square. Very
+thin images may still be affected by browser layout rounding.
+
+The account page, lists dashboard, and list members panel display available
+pictures, with placeholders otherwise. Access follows profile and storage RLS;
+signed URLs last five minutes and remain usable until expiry even if access is
+revoked. Picture saving requires `SUPABASE_SERVICE_ROLE_KEY` on the server and
+`20261230000000_profile_picture_storage.sql` on the target Supabase project.
+
+Known follow-up work is tracked in [PROJECT_PLAN.md](./PROJECT_PLAN.md), and
+test coverage and deployment checks are in [TESTING-PLAN.md](./TESTING-PLAN.md).
 
 ## Components Built
 
@@ -71,6 +103,7 @@ Features:
 Features:
 - Display list name and task count in sticky header
 - Add new tasks to list
+- Show task priority, due date, overdue state, and description indicators
 - Mark tasks complete/incomplete with visual feedback
 - Delete individual tasks
 - Confirm and move all completed tasks to the removed pile, even when the completed section is collapsed
@@ -90,6 +123,12 @@ Features:
 - Two-way binding for form inputs
 - Class directives with conditional binding (`class:line-through`)
 - Keyboard and mouse event handling
+
+The task edit page saves a Markdown description, priority and optional due date
+and time. Date-only values stay on the same calendar day; timed values are
+shown in the viewer's time zone. Creator and last-editor information comes
+from the task and current list membership. User Markdown is rendered without
+raw HTML or images.
 
 ### 4. Invitation Acceptance (`/invite/[token]`)
 
@@ -133,6 +172,18 @@ Features:
   - Input: `{ is_complete: boolean }`
   - Auth: Required, must be list member
   - Returns: Updated task object
+
+- **PUT /api/lists/[id]/tasks/[taskId]** - Save task details
+  - Input: `{ title, body, priority, due_on, due_at, lock_token }`
+  - Auth: Required, must be a list member with the current edit lock
+  - Returns: `{ success: true }`; a lost lock returns 409
+
+- **POST /api/lists/[id]/tasks/[taskId]/lock** - Acquire an edit lock
+  - Returns: `{ token, expiresAt }`; 409 identifies the current holder
+- **PATCH /api/lists/[id]/tasks/[taskId]/lock** - Renew with `{ token }`
+- **DELETE /api/lists/[id]/tasks/[taskId]/lock** - Release with `{ token }`
+  - Locks expire after two minutes and are renewed every 30 seconds while editing.
+    Completion and removal remain available to other members.
 
 - **DELETE /api/lists/[id]/tasks/[taskId]** - Delete task
   - Auth: Required, must be list member
@@ -397,12 +448,11 @@ npm run format
 
 ## Future Enhancements
 
-- Task due dates
-- Task ordering/prioritization
+- Task sorting and filtering by due date or priority
 - List color coding
 - Real-time updates with subscriptions
 - Offline support
 - Push notifications
 - Recurring tasks
-- Task comments/notes
+- Task comments
 - Ownership transfer
