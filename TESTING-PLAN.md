@@ -197,7 +197,10 @@ just hidden buttons. Row-level security may make an inaccessible resource appear
 - [x] Anonymous requests to list, task, invitation and membership mutation endpoints are rejected.
 - [x] `POST /api/lists` validates names (max 120 chars), rejects oversized names and malformed JSON, and creates a list owned by the authenticated user.
 - [x] `DELETE /api/lists/[id]` permits the owner only and rejects missing or inaccessible lists.
-- [x] `POST /api/lists/[id]/tasks` and `PATCH` / `DELETE /api/lists/[id]/tasks/[taskId]` enforce membership, list/task association, validate title length (max 500 chars), and handle malformed JSON and invalid types.
+- [x] Task creation, completion, detail saves and removal enforce membership and list/task association; validate input and reject malformed JSON.
+- [x] Task detail saves require the current lock, reject invalid values and preserve task data on a lost lock.
+- [x] Lock acquisition excludes other members, hides the token, and renew/release reject invalid or replaced tokens.
+- [x] Verify list badges, local-time overdue boundaries, edit-page lock lifecycle and draft preservation through the browser.
 - [x] `POST /api/lists/[id]/tasks/[taskId]/restore` enforces membership, deletion state and the 14-day retention limit.
 - [x] `POST /api/lists/[id]/invite` is owner-only; test the default seven-day expiry, valid boundaries and rejection of nonnumeric, nonpositive and over-30-day expiry.
 - [x] `POST /api/invite/[token]` requires authentication and rejects invalid, expired and revoked invitations with accessible error announcements.

@@ -16,7 +16,7 @@
 		{#each options as option (option.value)}
 			<label
 				class={[
-					'cursor-pointer rounded-md px-3 py-2 text-center text-sm font-semibold transition-colors',
+					'cursor-pointer rounded-md px-3 py-2 text-center text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-teal-500',
 					value === option.value
 						? 'bg-white text-slate-900 shadow-sm'
 						: 'text-slate-500 hover:text-slate-700'

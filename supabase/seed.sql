@@ -116,30 +116,34 @@ insert into public.list_members (list_id, user_id)
 values ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002')
 on conflict (list_id, user_id) do nothing;
 
-insert into public.tasks (id, list_id, title, is_complete)
+insert into public.tasks (id, list_id, title, is_complete, created_by)
 values
 	(
 		'30000000-0000-4000-8000-000000000001',
 		'20000000-0000-4000-8000-000000000001',
 		'Pick a place for lunch',
-		false
+		false,
+		'10000000-0000-4000-8000-000000000001'
 	),
 	(
 		'30000000-0000-4000-8000-000000000002',
 		'20000000-0000-4000-8000-000000000001',
 		'Bring the board game',
-		true
+		true,
+		'10000000-0000-4000-8000-000000000002'
 	),
 	(
 		'30000000-0000-4000-8000-000000000003',
 		'20000000-0000-4000-8000-000000000002',
 		'Finish the current book',
-		false
+		false,
+		'10000000-0000-4000-8000-000000000002'
 	)
 on conflict (id) do update
 set list_id = excluded.list_id,
 	title = excluded.title,
-	is_complete = excluded.is_complete;
+	is_complete = excluded.is_complete,
+	created_by = excluded.created_by;
 
 insert into public.invitations (id, list_id, invited_by, token_hash, expires_at)
 values (

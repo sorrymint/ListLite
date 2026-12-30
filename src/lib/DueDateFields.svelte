@@ -19,6 +19,9 @@
 		<input
 			type="date"
 			bind:value={dueDate}
+			oninput={(event) => {
+				if (!event.currentTarget.value) dueTime = '';
+			}}
 			class="min-h-11 w-full rounded-lg border-slate-300 bg-white focus:border-teal-500 focus:ring-teal-500"
 		/>
 	</label>

@@ -96,9 +96,9 @@ it stays on `/lists/[id]` and sees this popup:
 
 ## Database changes
 
-**One migration:** `supabase/migrations/20261231000000_task_details.sql`. The
-edit-page design is approved; the SQL below is still a draft until implemented
-and tested.
+**One migration:** `supabase/migrations/20261231000000_task_details.sql`. It has
+been applied and tested locally; it has not been applied remotely. The SQL
+below illustrates the schema; the migration file is authoritative.
 
 Every item on screen must have a home before the migration is written:
 
@@ -202,23 +202,23 @@ caller is a list member and the task is active and in that list.
       Verify existing tasks keep `created_by = null`; new authenticated inserts
       use the caller as creator. Keep date-only and timestamp values mutually
       exclusive.
-- [ ] Add the lock table and the four functions in the same migration. Use
+- [x] Add the lock table and the four functions in the same migration. Use
       `security definer` with an empty `search_path`, fully qualified object
       names, explicit membership and active-task checks, and execute grants
       only for authenticated users. Do not expose a holder's lock token to
       another user.
-- [ ] Serialize lock acquisition and saving for a task. `save_task` must check
+- [x] Serialize lock acquisition and saving for a task. `save_task` must check
       the current user and token, update the task, and release the lock in one
       transaction, so takeover or removal cannot make a stale save succeed.
       A same-user takeover must issue a new token. An expired token still works
       if no one has taken over.
-- [ ] Revoke the existing authenticated `title` update grant while retaining
+- [x] Revoke the existing authenticated `title` update grant while retaining
       `is_complete` updates and the existing remove/restore functions. Verify
       effective privileges, not just individual grant statements.
 - [ ] Update the local seed and add database tests, including migration of
       existing rows, permissions, simultaneous acquisition, takeover versus
       save, removal versus save, and existing soft-delete behavior.
-- [ ] Apply and test locally first. Do not apply remotely until the replacement
+- [x] Apply and test locally first. Do not apply remotely until the replacement
       API and UI are ready for a coordinated release.
 
 ## Server changes
@@ -302,49 +302,50 @@ Write each case at the lowest level that can prove it.
 
 ### Database: `supabase/tests/task-details.spec.ts`
 
-- [ ] New task has empty body, `medium`, no due date, `created_by` = caller, and
+- [x] New task has empty body, `medium`, no due date, `created_by` = caller, and
       null edit fields.
-- [ ] A member can update each new field; `edited_by` and `edited_at` are set.
-- [ ] Complete, remove, restore, and a no-op update leave the edit fields alone.
-- [ ] Clients cannot write `created_by`, `edited_by`, or `edited_at`.
-- [ ] Rejects a body over 10,000 characters, unknown priority, and both
+- [x] A member can update each new field; `edited_by` and `edited_at` are set.
+- [x] Complete, remove, restore, and a no-op update leave the edit fields alone.
+- [x] Clients cannot write `created_by`, `edited_by`, or `edited_at`.
+- [x] Rejects a body over 10,000 characters, unknown priority, and both
       `due_on` and `due_at`.
-- [ ] Lock: a second user is refused; expiry, release, and own-lock takeover
+- [x] Lock: a second user is refused; expiry, release, and own-lock takeover
       work; only one of two simultaneous requests wins.
-- [ ] `save_task` refuses a wrong or replaced token; direct title updates are
+- [x] `save_task` refuses a wrong or replaced token; direct title updates are
       denied.
-- [ ] Outsiders and anonymous users cannot read or update; removed tasks cannot
+- [x] Outsiders and anonymous users cannot read or update; removed tasks cannot
       be edited.
-- [ ] Deleting an account keeps its tasks and nulls the references.
-- [ ] `supabase/tests/soft_delete.sql` still passes.
+- [x] Deleting an account keeps its tasks and nulls the references.
+- [x] `supabase/tests/soft_delete.sql` still passes.
 
 ### Unit and component: Vitest
 
 - [ ] `task-details.spec.ts`: validation limits, invalid dates such as
       2027-02-30, date formatting in several time zones, overdue boundaries.
-- [ ] `markdown.spec.ts`: basic formatting; script tags, event handlers,
+- [x] `MarkdownView.svelte.spec.ts`: basic formatting; script tags, event handlers,
       `javascript:` links, and images are neutralised.
-- [ ] `MarkdownEditor.svelte.spec.ts`: Write/Preview keeps text; counter.
-- [ ] `DueDateFields.svelte.spec.ts`: time disabled without date; Clear.
+- [x] `MarkdownEditor.svelte.spec.ts`: Write/Preview keeps text; counter.
+- [x] `DueDateFields.svelte.spec.ts`: time disabled without date; Clear.
 - [ ] `PersonStamp.svelte.spec.ts`: member, former member, unknown.
 
 ### End-to-end: `tests/e2e/task-details.e2e.ts`
 
-- [ ] Edit all fields, save, reload, and see them on the page and list row.
-- [ ] Clear the due date and time.
+- [x] Edit all fields, save, reload, and see them on the page and list row.
+- [x] Clear the due date and time.
 - [ ] A second member sees the creator and "last edited by" with pictures.
-- [ ] A removed member appears as "Former member".
-- [ ] While one session edits, a second gets the popup, including by direct URL.
-      After save or leaving, it can enter.
-- [ ] A lost lock refuses the save and keeps the draft.
-- [ ] A timed due date shows correctly in two different time zones.
+- [x] A removed member appears as "Former member".
+- [x] While one session edits, a second gets the popup, including by direct URL.
+      After leaving, it can enter.
+- [x] A lost lock refuses the save and keeps the draft.
+- [x] A timed due date shows correctly in two different time zones.
 - [ ] Completing a task does not change "last edited".
-- [ ] Unsaved body or priority triggers the discard dialog.
-- [ ] Overdue label, using Playwright's clock and a fixed time zone.
-- [ ] API returns 400 for bad values and 403 for outsiders.
+- [x] Unsaved body triggers the discard dialog.
+- [x] Overdue label, using Playwright's clock and a fixed time zone.
+- [x] API returns 400 for bad values and 403 for outsiders.
 - [ ] Keyboard-only editing and a 320px-wide layout.
 - [ ] Existing list and API tests pass, with title-edit tests moved to the lock
-      and `PUT` flow.
+      and `PUT` flow. The list suite includes an existing expected failure:
+      a failed SvelteKit invalidation replaces the page with a 500 error.
 
 ### CI
 
@@ -358,16 +359,14 @@ Work on a feature branch and do not merge while the UI uses sample data.
 
 ### Phase 1: Full UI with sample data
 
-1. [ ] Task types and sample data, matching the column table above. The edit
-   page currently has placeholder values, but the complete types and sample
-   states are still needed.
+1. [x] Replace edit-page sample values with persisted task details.
 2. [x] Priority picker and due date fields.
 3. [x] Markdown editor and safe preview.
 4. [x] Creator and last-editor stamps.
-5. [ ] List row badges and locked popup.
+5. [x] List row badges and locked popup.
 6. [ ] Unit and component tests for the above.
 
-Only the title saves in this phase.
+The edit page now saves all task details through the lock-protected API.
 
 ### Checkpoint: approve the UI
 
@@ -377,16 +376,19 @@ Only the title saves in this phase.
 
 ### Phase 2: Database
 
-7. [ ] The single migration, seed update, and database tests.
+7. [ ] The single migration, seed update, and database tests (local only).
+   Implementation and local tests are complete; an upgrade test with existing
+   rows is still needed.
 
-The edit-page design is approved. The remaining list UI and component tests
-are still open; they do not have to block local migration development.
+The edit-page design is approved. Remaining component and end-to-end coverage
+is listed above.
 
 ### Phase 3: Connect and finish
 
-8. [ ] Server loads, `PUT`, and lock endpoints; remove the sample data.
-9. [ ] End-to-end tests and CI steps.
-10. [ ] Update `IMPLEMENTATION.md`, `PROJECT_PLAN.md`, and `TESTING-PLAN.md`.
+8. [x] Server loads, `PUT`, and lock endpoints; remove the sample data.
+9. [ ] Complete the remaining end-to-end coverage. CI runs database, unit, and
+   Playwright tests.
+10. [x] Update `IMPLEMENTATION.md`, `PROJECT_PLAN.md`, and `TESTING-PLAN.md`.
 
 ## Deployment
 

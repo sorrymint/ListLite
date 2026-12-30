@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PUT as saveTaskHandler } from '../../src/routes/api/lists/[id]/tasks/[taskId]/+server';
+import {
+	POST as acquireLockHandler,
+	PATCH as renewLockHandler,
+	DELETE as releaseLockHandler
+} from '../../src/routes/api/lists/[id]/tasks/[taskId]/lock/+server';
 
 const url = process.env.SUPABASE_URL!;
 const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY!;
@@ -327,6 +333,7 @@ describe('task edit locks', () => {
 			target_task_id: taskId,
 			target_token: token
 		});
+
 		expect(renew.error).toBeNull();
 		expect(renew.data).toBe(true);
 		const release = await owner.client.rpc('release_task_lock', {
@@ -454,5 +461,88 @@ describe('task edit locks', () => {
 			).not.toBeNull();
 		}
 		expect((await getTask()).is_complete).toBe(false);
+	});
+});
+
+describe('task detail API', () => {
+	it('validates input, enforces membership and rejects replaced locks', async () => {
+		const token = await acquiredToken(owner);
+		const payload = {
+			title: 'Updated',
+			body: '**Notes**',
+			priority: 'high',
+			due_on: '2027-01-04',
+			due_at: null,
+			lock_token: token
+		};
+		const saveRequest = (user: TestUser, data: unknown) =>
+			saveTaskHandler({
+				params: { id: listId, taskId },
+				locals: { supabase: user.client },
+				request: new Request('http://localhost', {
+					method: 'PUT',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(data)
+				})
+			} as Parameters<typeof saveTaskHandler>[0]);
+
+		await expect(saveRequest(owner, { ...payload, due_on: '2027-02-30' })).rejects.toMatchObject({
+			status: 400
+		});
+		await expect(saveRequest(outsider, payload)).rejects.toMatchObject({ status: 403 });
+		const replacement = await acquiredToken(owner);
+		await expect(saveRequest(owner, payload)).rejects.toMatchObject({ status: 409 });
+		const response = await saveRequest(owner, { ...payload, lock_token: replacement });
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ success: true });
+		expect(await getTask()).toMatchObject({
+			title: 'Updated',
+			body: '**Notes**',
+			priority: 'high',
+			due_on: '2027-01-04'
+		});
+	});
+
+	it('returns a locked response without exposing the holder token', async () => {
+		const token = await acquiredToken(owner);
+		const response = await acquireLockHandler({
+			params: { id: listId, taskId },
+			locals: { supabase: member.client }
+		} as Parameters<typeof acquireLockHandler>[0]);
+		expect(response.status).toBe(409);
+		const body = await response.json();
+		expect(body).toMatchObject({
+			message: 'Task is being edited',
+			holderName: 'Task details test'
+		});
+		expect(JSON.stringify(body)).not.toContain(token);
+	});
+
+	it('validates lock tokens and reports replaced or released locks', async () => {
+		const token = await acquiredToken(owner);
+		const event = (method: 'PATCH' | 'DELETE', body: unknown) =>
+			({
+				params: { id: listId, taskId },
+				locals: { supabase: owner.client },
+				request: new Request('http://localhost', {
+					method,
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(body)
+				})
+			}) as Parameters<typeof renewLockHandler>[0];
+
+		await expect(renewLockHandler(event('PATCH', { token: 'bad' }))).rejects.toMatchObject({
+			status: 400
+		});
+		await expect(renewLockHandler(event('PATCH', { token: randomUUID() }))).rejects.toMatchObject({
+			status: 409
+		});
+		const renewed = await renewLockHandler(event('PATCH', { token }));
+		expect(renewed.status).toBe(200);
+		const released = await releaseLockHandler(event('DELETE', { token }));
+		expect(released.status).toBe(200);
+		await expect(releaseLockHandler(event('DELETE', { token }))).rejects.toMatchObject({
+			status: 409
+		});
 	});
 });

@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { getListMembers } from '#lib/server/list-members.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -7,7 +8,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 	const { data: list, error: listError } = await locals.supabase
 		.from('lists')
-		.select('id')
+		.select('id, owner_id')
 		.eq('id', params.id)
 		.maybeSingle();
 	if (listError || !list) error(404, 'List not found');
@@ -23,7 +24,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 	const { data: task, error: taskError } = await locals.supabase
 		.from('tasks')
-		.select('id, title')
+		.select(
+			'id, title, body, priority, due_on, due_at, created_by, created_at, edited_by, edited_at'
+		)
 		.eq('id', params.taskId)
 		.eq('list_id', list.id)
 		.eq('deleted', false)
@@ -35,5 +38,12 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	}
 	if (!task) error(404, 'Task not found');
 
-	return { list, task };
+	let members;
+	try {
+		members = await getListMembers(locals.supabase, list.id, list.owner_id);
+	} catch (memberError) {
+		console.error('Error loading list members:', memberError);
+		error(500, 'Could not load list members');
+	}
+	return { list, task, members };
 };

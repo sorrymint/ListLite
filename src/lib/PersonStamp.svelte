@@ -16,30 +16,12 @@
 		former?: boolean;
 		unknown?: boolean;
 	} = $props();
-
-	const initials = $derived(
-		name
-			.split(' ')
-			.filter(Boolean)
-			.map((part) => part[0])
-			.join('')
-			.slice(0, 2)
-			.toUpperCase()
-	);
 </script>
 
 <div class="flex items-center gap-3">
-	{#if !unknown && !former}
-		<div class="scale-75">
-			<Avatar url={avatarUrl} />
-		</div>
-	{:else}
-		<div
-			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600"
-		>
-			{former ? initials : '?'}
-		</div>
-	{/if}
+	<div class="scale-75">
+		<Avatar url={unknown || former ? null : avatarUrl} />
+	</div>
 	<p class="text-sm text-slate-600">
 		<span class="font-medium text-slate-900">{label}</span>
 		{#if unknown}

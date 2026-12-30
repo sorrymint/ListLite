@@ -14,6 +14,8 @@
 - Tests: 9 unit tests (`npm run test:unit -- --run`) and 26 database tests (`npm run test:db`) covering profiles, anonymous
   denial, list/task access, invitations (reuse, expiry, revocation), membership, and cascading deletion.
 - List and task screens, and the invitation UI (create link, preview, accept, manage members).
+- Task descriptions, priority, due dates, creator/editor stamps and edit locks
+  are implemented against the local migration. Remote deployment is pending.
 - Add Soft Delete for tasks. Allow users to restore deleted tasks for a limited time (e.g., 14 days) before permanent deletion.
 - Add Favicon and app icon.
 - PWA (make sure mobile has icon)
@@ -43,7 +45,4 @@
     near-limit uploads; see [TESTING-PLAN.md](./TESTING-PLAN.md).
 - Encrypt Task content in the database, so that only the client can read it.
   - The server should not be able to read task content.
-- Add Task Body (Markdown)
-- Add Task Due Date
-- Add Task Priority
 - Star tasks

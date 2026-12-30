@@ -47,8 +47,9 @@
 	{#if activeTab === 'write'}
 		<textarea
 			id="task-description"
-			bind:value
-			maxlength={TASK_BODY_LIMIT}
+			bind:value={
+				() => value, (next) => (value = Array.from(next).slice(0, TASK_BODY_LIMIT).join(''))
+			}
 			rows="8"
 			{onkeydown}
 			class="w-full resize-y rounded-lg border-slate-300 bg-white font-mono text-sm leading-6 focus:border-teal-500 focus:ring-teal-500"
@@ -61,6 +62,6 @@
 
 	<div class="mt-2 flex items-center justify-between gap-3 text-xs text-slate-500">
 		<span>Markdown supported</span>
-		<span>{value.length.toLocaleString()} / {TASK_BODY_LIMIT.toLocaleString()}</span>
+		<span>{Array.from(value).length.toLocaleString()} / {TASK_BODY_LIMIT.toLocaleString()}</span>
 	</div>
 </div>
