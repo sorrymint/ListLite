@@ -65,6 +65,7 @@ async function imageDifference(output: Buffer, preview: Buffer) {
 }
 
 async function comparePreview(page: Page, input: Buffer) {
+	await expect(page.getByRole('button', { name: 'Save picture' })).toBeEnabled();
 	const crop = await previewCrop(page);
 	const output = await processProfilePicture(input, crop);
 	const area = page.getByTestId('cropper');
@@ -173,12 +174,13 @@ test('account picker preview matches server crop for a panoramic image', async (
 	await page.mouse.move(box.x - box.width * 3, box.y + box.height / 2, { steps: 4 });
 	await page.mouse.up();
 	await expect.poll(async () => JSON.stringify(await previewCrop(page))).not.toBe(zoomed);
+	await expect(page.getByRole('button', { name: 'Save picture' })).toBeEnabled();
 	await expect
 		.poll(async () => {
 			const crop = await previewCrop(page);
-			return crop.x + crop.width;
+			return crop.x < 1 && crop.width > 0 && crop.x + crop.width > 0.999;
 		})
-		.toBeGreaterThan(0.999);
+		.toBe(true);
 	await comparePreview(page, input);
 	const visible = await previewCrop(page);
 	const request = page.waitForRequest(
