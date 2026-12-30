@@ -23,6 +23,8 @@
 - Password reset; end-to-end test of email confirmation redirects (callback is allow-listed for ports 5173 and 3000).
 - Account page.
   - Add a "delete account" button.
+- Profile picture upload, replacement, and display on the account page, lists
+  dashboard, and list members panel. See [IMPLEMENTATION.md](./IMPLEMENTATION.md).
 - Complete Playwright end-to-end tests for the entire client flow; see [TESTING-PLAN.md](./TESTING-PLAN.md).
 
 **Not done**
@@ -31,8 +33,14 @@
 - Work on overall UI copy
 - Dark mode (in user settings)
 - Add drop down menu for sign up section of the landing page.
-- User PFP (profile picture) upload and display.
-  - Set up S3 bucket for PFP storage.
+- Profile picture follow-up:
+  - Add picture removal and safely clear the profile reference before deleting
+    the old object.
+  - Harden concurrent upload/account deletion and deletion retries. Add a
+    scheduled Storage API cleanup with retries and a grace period for abandoned
+    uploads and unreferenced pictures.
+  - Complete failure and concurrency tests, and verify production deployment and
+    near-limit uploads; see [TESTING-PLAN.md](./TESTING-PLAN.md).
 - Encrypt Task content in the database, so that only the client can read it.
   - The server should not be able to read task content.
 - Add Task Body (Markdown)

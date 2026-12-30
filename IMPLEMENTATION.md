@@ -10,6 +10,7 @@ This document describes the completed Svelte 5 screens and components for the Li
 /                          → Redirects to /auth or /lists based on auth state
 /auth                      → Sign in / Sign up page (unauthenticated only)
 /auth/callback             → OAuth callback handler (existing)
+/account                   → Account settings and profile picture selection
 /lists                     → Dashboard showing all user's lists
 /lists/[id]                → Detail page for a single list with tasks
 /invite/[token]            → Accept invitation page
@@ -21,7 +22,36 @@ This document describes the completed Svelte 5 screens and components for the Li
 /api/lists/[id]/members/[userId] → Remove member endpoint (DELETE)
 /api/lists/[id]/members/leave    → Leave list endpoint (POST)
 /api/invite/[token]        → Accept invitation endpoint (POST)
+/api/profile-picture       → Process and save a staged profile picture (POST)
 ```
+
+### Profile pictures
+
+The account picker accepts JPEG, PNG, and WebP images up to 25 MiB. Users can
+position and zoom a square selection before uploading. The original is uploaded
+directly to the private `profile-picture-staging` bucket using a resumable upload;
+the server receives the upload ID and normalized crop coordinates.
+
+The authenticated endpoint validates the image and crop, applies EXIF orientation,
+and uses Sharp to produce a metadata-free 250 × 250 WebP. It stores a uniquely
+named image in the private `profile-pictures` bucket and conditionally updates
+`profiles.avatar_path`. Staged files and superseded pictures are removed after
+processing; account deletion attempts to remove the user's staged and final
+pictures before deleting the account.
+
+Processing limits images to 40 million decoded pixels and 16,384 pixels per
+side. A crop must be in bounds and square within two source pixels or 2%,
+whichever is larger; the server rounds and clamps the selected square. Very
+thin images may still be affected by browser layout rounding.
+
+The account page, lists dashboard, and list members panel display available
+pictures, with placeholders otherwise. Access follows profile and storage RLS;
+signed URLs last five minutes and remain usable until expiry even if access is
+revoked. Picture saving requires `SUPABASE_SERVICE_ROLE_KEY` on the server and
+`20261230000000_profile_picture_storage.sql` on the target Supabase project.
+
+Known follow-up work is tracked in [PROJECT_PLAN.md](./PROJECT_PLAN.md), and
+test coverage and deployment checks are in [TESTING-PLAN.md](./TESTING-PLAN.md).
 
 ## Components Built
 

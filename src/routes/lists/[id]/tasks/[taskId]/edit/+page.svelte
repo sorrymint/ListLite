@@ -2,13 +2,38 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
+	import DueDateFields from '#lib/DueDateFields.svelte';
+	import MarkdownEditor from '#lib/MarkdownEditor.svelte';
+	import PersonStamp from '#lib/PersonStamp.svelte';
+	import PriorityPicker from '#lib/PriorityPicker.svelte';
+	import type { TaskPriority } from '#lib/task-details.js';
 
 	let { data }: { data: PageData } = $props();
 	let title = $derived(data.task.title);
 	let savedTitle = $derived(data.task.title);
+	let priority = $state<TaskPriority>('medium');
+	let savedPriority = $state<TaskPriority>('medium');
+	let dueDate = $state('2027-01-04');
+	let savedDueDate = $state('2027-01-04');
+	let dueTime = $state('12:30');
+	let savedDueTime = $state('12:30');
+	let body = $state(`## Options
+
+- [Taco place](https://example.com)
+- **Noodle bar**`);
+	let savedBody = $state(`## Options
+
+- [Taco place](https://example.com)
+- **Noodle bar**`);
 	let saving = $state(false);
 	let saveError = $state('');
-	const hasChanges = $derived(title !== savedTitle);
+	const hasChanges = $derived(
+		title !== savedTitle ||
+			priority !== savedPriority ||
+			dueDate !== savedDueDate ||
+			dueTime !== savedDueTime ||
+			body !== savedBody
+	);
 	let confirmDiscardDialog: HTMLDialogElement;
 	let pendingNavigation: { type: 'history'; delta: number } | { type: 'goto'; url: URL } | null =
 		null;
@@ -43,6 +68,10 @@
 		if (!destination) return;
 
 		title = savedTitle;
+		priority = savedPriority;
+		dueDate = savedDueDate;
+		dueTime = savedDueTime;
+		body = savedBody;
 		if (destination.type === 'history') {
 			history.go(destination.delta);
 			return;
@@ -60,7 +89,8 @@
 	async function saveTask(event: SubmitEvent) {
 		event.preventDefault();
 		const trimmedTitle = title.trim();
-		if (saving || !trimmedTitle || trimmedTitle === savedTitle) return;
+		if (saving || !trimmedTitle) return;
+		if (trimmedTitle === savedTitle) return;
 
 		saving = true;
 		saveError = '';
@@ -99,6 +129,13 @@
 		} catch (error) {
 			console.error('Error returning to list:', error);
 			saveError = 'The task was saved, but the list could not be opened.';
+		}
+	}
+
+	function handleEditorKeydown(event: KeyboardEvent) {
+		if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+			event.preventDefault();
+			saveTask(new SubmitEvent('submit', { cancelable: true }));
 		}
 	}
 </script>
@@ -143,9 +180,36 @@
 				disabled={saving}
 				class="w-full rounded-lg border-slate-300 bg-white focus:border-teal-500 focus:ring-teal-500 disabled:opacity-50"
 			/>
+
+			<div class="mt-6 grid gap-5 sm:grid-cols-[1fr_1.7fr]">
+				<PriorityPicker bind:value={priority} />
+				<DueDateFields bind:dueDate bind:dueTime />
+			</div>
+
+			<div class="mt-6">
+				<MarkdownEditor bind:value={body} onkeydown={handleEditorKeydown} />
+			</div>
+
 			{#if saveError}
 				<p role="alert" class="mt-2 text-sm text-red-600">{saveError}</p>
 			{/if}
+
+			<div class="mt-8 border-t border-slate-200 pt-5">
+				<PersonStamp
+					label="Created by"
+					name="Alex Rivera"
+					time="Dec 30, 2026, 2:14 PM"
+					avatarUrl={null}
+				/>
+				<div class="mt-3">
+					<PersonStamp
+						label="Last edited by"
+						name="Sam Chen"
+						time="Jan 2, 2027, 9:03 AM"
+						avatarUrl={null}
+					/>
+				</div>
+			</div>
 		</form>
 
 		<dialog
