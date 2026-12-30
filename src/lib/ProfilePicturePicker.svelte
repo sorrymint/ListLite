@@ -29,6 +29,7 @@
 	let error = $state('');
 	let crop = $state({ x: 0, y: 0 });
 	let zoom = $state(1);
+	let cropSize = $state<{ width: number; height: number } | null>(null);
 	let hasCrop = $state(false);
 	let failedAvatarUrl = $state<string | null>(null);
 	let cropContainer: HTMLDivElement | undefined;
@@ -47,6 +48,7 @@
 		imageUrl = '';
 		crop = { x: 0, y: 0 };
 		zoom = 1;
+		cropSize = null;
 	}
 
 	function cancelSelection() {
@@ -96,6 +98,8 @@
 
 	function captureCrop() {
 		if (pendingCapture !== undefined) cancelAnimationFrame(pendingCapture);
+		hasCrop = false;
+		onselectionchange(null);
 		pendingCapture = requestAnimationFrame(() => {
 			pendingCapture = undefined;
 			const image = cropContainer?.querySelector('img');
@@ -103,6 +107,13 @@
 			if (!selectedFile || !image || !area) return;
 			const bounds = image.getBoundingClientRect();
 			const frame = area.getBoundingClientRect();
+			// The cropper rounds image dimensions; use the actual rendered size instead.
+			const size = Math.min(bounds.width, bounds.height) / zoom;
+			if (Math.abs(frame.width - size) > 0.02 || Math.abs(frame.height - size) > 0.02) {
+				cropSize = { width: size, height: size };
+				captureCrop();
+				return;
+			}
 			const dx =
 				bounds.width >= frame.width
 					? Math.min(0, frame.left - bounds.left) + Math.max(0, frame.right - bounds.right)
@@ -203,13 +214,23 @@
 		<div
 			{@attach (element) => {
 				cropContainer = element;
+				const observer = new ResizeObserver(captureCrop);
+				observer.observe(element);
 				return () => {
+					observer.disconnect();
 					cropContainer = undefined;
 				};
 			}}
 			class="relative h-72 overflow-hidden rounded-lg bg-slate-900"
 		>
-			<Cropper image={imageUrl} bind:crop bind:zoom aspect={1} oncropcomplete={captureCrop} />
+			<Cropper
+				image={imageUrl}
+				bind:crop
+				bind:zoom
+				aspect={1}
+				{cropSize}
+				oncropcomplete={captureCrop}
+			/>
 		</div>
 		<p class="text-sm text-slate-600">Drag the image or use the controls to position it.</p>
 		<div class="flex flex-wrap gap-2" aria-label="Move image">

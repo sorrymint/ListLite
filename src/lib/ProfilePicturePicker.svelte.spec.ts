@@ -115,14 +115,21 @@ async function jpegWithOrientation(width: number, height: number, orientation: n
 }
 
 it.each([
-	...Array.from({ length: 8 }, (_, index) => ({ orientation: index + 1, width: 840, height: 480 })),
-	{ orientation: 1, width: 8192, height: 137 }
+	...Array.from({ length: 8 }, (_, index) => ({
+		orientation: index + 1,
+		width: 840,
+		height: 480,
+		containerWidth: 590
+	})),
+	{ orientation: 1, width: 8192, height: 137, containerWidth: 590 },
+	{ orientation: 1, width: 8192, height: 137, containerWidth: 570 },
+	{ orientation: 1, width: 137, height: 8192, containerWidth: 570 }
 ])(
 	'reports the visible selection for orientation $orientation and $width × $height',
-	async ({ orientation, width, height }) => {
+	async ({ orientation, width, height, containerWidth }) => {
 		const onselectionchange = vi.fn<(selection: ProfilePictureSelection | null) => void>();
 		const { container } = render(ProfilePicturePicker, { onselectionchange });
-		container.style.width = '590px';
+		container.style.width = `${containerWidth}px`;
 		await page
 			.getByLabelText('Choose picture')
 			.upload(await jpegWithOrientation(width, height, orientation));
@@ -160,6 +167,16 @@ it.each([
 		await page.getByLabelText('Zoom').fill('2');
 		await expect.poll(() => latest()?.crop.width).not.toBe(previous);
 		await page.getByRole('button', { name: 'Move left' }).click();
+		await expect.poll(() => latest()?.crop).toBeDefined();
 		checkSelection();
+
+		if (width === 8192 && containerWidth === 570) {
+			const frame = container.querySelector('[data-testid="cropper"]')!;
+			const previousSize = frame.getBoundingClientRect().width;
+			container.style.width = '460px';
+			await expect.poll(() => frame.getBoundingClientRect().width).not.toBe(previousSize);
+			await expect.poll(() => latest()?.crop).toBeDefined();
+			checkSelection();
+		}
 	}
 );

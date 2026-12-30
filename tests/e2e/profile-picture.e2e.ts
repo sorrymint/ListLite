@@ -152,6 +152,15 @@ test('account picker preview matches server crop for a panoramic image', async (
 	await users.signIn(page, user);
 	const input = await pattern(8192, 137);
 	await openPicker(page, input);
+	await page
+		.getByTestId('container')
+		.locator('..')
+		.evaluate((element) => {
+			element.style.width = '570px';
+		});
+	await expect
+		.poll(async () => (await page.getByTestId('cropper').boundingBox())?.width)
+		.toBeLessThan(9.6);
 	await comparePreview(page, input);
 	const initial = await previewCrop(page);
 	await page.getByLabel('Zoom').fill('2');
@@ -171,6 +180,18 @@ test('account picker preview matches server crop for a panoramic image', async (
 		})
 		.toBeGreaterThan(0.999);
 	await comparePreview(page, input);
+	const visible = await previewCrop(page);
+	const request = page.waitForRequest(
+		(request) => request.method() === 'POST' && request.url().endsWith('/api/profile-picture')
+	);
+	await page.getByRole('button', { name: 'Save picture' }).click();
+	const submitted: ProfilePictureCrop = (await request).postDataJSON().crop;
+	for (const key of ['x', 'y', 'width', 'height'] as const) {
+		expect(submitted[key]).toBeCloseTo(visible[key], 4);
+	}
+	await expect(
+		page.getByRole('status').filter({ hasText: 'Profile picture saved.' })
+	).toBeVisible();
 });
 
 test('account picker preview matches server crop for cat.jpg', async ({ page, users }) => {
