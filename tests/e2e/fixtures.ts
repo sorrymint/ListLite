@@ -86,6 +86,16 @@ export const test = base.extend<{ users: Users }>({
 			if (data.users.length < 1000) break;
 		}
 		for (const id of matchedIds) {
+			for (const bucket of ['profile-picture-staging', 'profile-pictures']) {
+				const { data, error } = await admin.storage.from(bucket).list(id);
+				if (error) throw error;
+				if (data.length) {
+					const result = await admin.storage
+						.from(bucket)
+						.remove(data.map((object) => `${id}/${object.name}`));
+					if (result.error) throw result.error;
+				}
+			}
 			const { error } = await admin.auth.admin.deleteUser(id);
 			if (error) throw error;
 		}
