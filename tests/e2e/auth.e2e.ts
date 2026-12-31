@@ -64,12 +64,13 @@ async function requestReset(page: Page, email: string) {
 	);
 }
 
-test('entry redirects according to session, persists on reload and sign-out protects pages', async ({
+test('entry depends on session, persists on reload and sign-out protects pages', async ({
 	page,
 	users
 }) => {
 	await page.goto(origin);
-	await expect(page).toHaveURL(`${origin}/auth`);
+	await expect(page).toHaveURL(`${origin}/`);
+	await expect(page.getByRole('link', { name: 'Sign In' })).toBeVisible();
 	const user = await users.create('entry');
 	await users.signIn(page, user);
 	await page.goto(origin);

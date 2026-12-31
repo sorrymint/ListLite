@@ -64,14 +64,17 @@ not yet confirmed:
 
 ## /
 
-The entry point redirects according to the current session.
+The public landing page for signed-out visitors. Signed-in users are redirected.
 
-- [x] An anonymous visitor is redirected to `/auth`; a signed-in user is redirected to `/lists`.
+- [x] An anonymous visitor can load and reload `/`; a signed-in user is redirected to `/lists`.
 - [x] Session state survives a reload, and signing out prevents later access to protected pages.
+- [x] Sign In and Sign Up both lead to `/auth`.
+- [x] The screenshot carousel wraps, jumps to a slide, and works from the keyboard.
+- [x] FAQ items expand from the keyboard, and the page does not scroll sideways at 320px.
+- [x] A session verification failure returns an error instead of being treated as signed out.
 
 ## /auth
 
-First Page users see.
 Login / Sign Up page.
 
 - [x] New Users, both password fields must match.
