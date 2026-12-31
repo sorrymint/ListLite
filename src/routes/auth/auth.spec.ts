@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('sign out', () => {
-	it('signs out the current session and redirects to sign in', async () => {
+	it('signs out the current session and redirects to the landing page', async () => {
 		const request = event('/auth');
 		const signOut = vi
 			.spyOn(request.locals.supabase.auth, 'signOut')
@@ -50,7 +50,7 @@ describe('sign out', () => {
 
 		await expect(actions.signOut(request)).rejects.toMatchObject({
 			status: 303,
-			location: '/auth'
+			location: '/'
 		});
 		expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
 	});

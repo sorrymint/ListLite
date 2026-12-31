@@ -142,7 +142,7 @@ Dashboard for lists owned by or shared with the user.
 - [x] Redirect anonymous visitors to `/auth`; show only the user's owned and shared lists, with the correct ownership indicators.
 - [x] Show the empty state for a user with no lists and navigate to account and individual lists.
 - [x] Display the signed-in user's picture in the account link.
-- [x] Sign out from the dashboard and verify protected pages cannot be accessed using the old session.
+- [x] Sign out from the dashboard, land on `/`, and verify protected pages cannot be accessed using the old session.
 - [x] Create a list with a valid name, including leading/trailing whitespace; verify the trimmed name and ownership persist after reload.
 - [x] Reject empty and whitespace-only names and names exceeding 120 characters; exercise the database limit and failure feedback.
 - [x] Delete an owned list, including cancellation and confirmation; verify its active tasks, deleted tasks, memberships and invitations are no longer accessible.
