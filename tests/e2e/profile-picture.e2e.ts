@@ -110,6 +110,7 @@ async function openPicker(page: Page, input: Buffer) {
 		content:
 			'[data-testid="cropper"] { border: 0 !important; box-shadow: none !important; } [data-testid="cropper"]::before, [data-testid="cropper"]::after { display: none !important; }'
 	});
+	await expect(page.getByLabel('Choose picture')).toBeEnabled();
 	await page.getByLabel('Choose picture').setInputFiles({
 		name: 'picture.jpg',
 		mimeType: 'image/jpeg',

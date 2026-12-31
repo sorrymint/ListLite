@@ -23,7 +23,10 @@ test('the first screenshot is rendered and prioritized without JavaScript', asyn
 		await expect(image).toBeVisible();
 		await expect(image).toHaveAttribute('loading', 'eager');
 		await expect(image).toHaveAttribute('fetchpriority', 'high');
-		await expect(image).toHaveAttribute('sizes', /256px/);
+		await expect(image.locator('xpath=..').locator('source').first()).toHaveAttribute(
+			'sizes',
+			/256px/
+		);
 		await expect
 			.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
 			.toBeGreaterThan(0);
