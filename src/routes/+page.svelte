@@ -1,12 +1,22 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import dashboardShot from '#lib/assets/screenshots/dashboard.webp?enhanced';
+	import listShot from '#lib/assets/screenshots/list.webp?enhanced';
+	import taskShot from '#lib/assets/screenshots/task.webp?enhanced';
 
 	const features = [
 		{ title: 'Feature 1', accent: 'border-t-[#96f2d7]' },
 		{ title: 'Feature 2', accent: 'border-t-[#a5d8ff]' },
 		{ title: 'Feature 3', accent: 'border-t-[#d0bfff]' }
 	];
-	const slides = [1, 2, 3];
+	const slides = [
+		{
+			image: dashboardShot,
+			alt: 'Lists dashboard with personal and shared lists, including a weekend camping trip'
+		},
+		{ image: listShot, alt: 'Camping trip task list showing priorities and due dates' },
+		{ image: taskShot, alt: 'Task editor showing a formatted preview of the booking details' }
+	];
 	const faqColumns = [
 		['Question 1', 'Question 2'],
 		['Question 3', 'Question 4']
@@ -77,77 +87,82 @@
 			<img src="/icons/icon-no-bg.svg" alt="Hero" class="w-56 sm:w-80" />
 		</section>
 
-		<section aria-labelledby="features-heading">
-			<h2 id="features-heading" class="mb-6 text-2xl font-bold text-slate-900">Features</h2>
-			<div class="grid gap-4 sm:grid-cols-3">
-				{#each features as feature (feature.title)}
-					<div
-						class={[
-							'rounded-xl border border-t-4 border-slate-200 bg-white p-5 shadow-sm',
-							feature.accent
-						]}
-					>
-						<h3 class="mb-2 font-bold text-slate-900">{feature.title}</h3>
-						<p>Lorem ipsum dolor sit amet.</p>
-					</div>
-				{/each}
-			</div>
-		</section>
-
-		<section aria-labelledby="preview-heading">
-			<h2 id="preview-heading" class="mb-6 text-2xl font-bold text-slate-900">App preview</h2>
-			<div
-				role="group"
-				aria-roledescription="carousel"
-				aria-label="App screenshots"
-				class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-			>
-				<div class="grid grid-cols-2 items-center gap-3 sm:grid-cols-[auto_1fr_auto]">
-					<div aria-live="polite" class="col-span-2 sm:order-2 sm:col-span-1" id="preview-slide">
+		<div class="grid gap-16 lg:grid-cols-2 lg:items-start lg:gap-8">
+			<section aria-labelledby="preview-heading">
+				<h2 id="preview-heading" class="mb-6 text-2xl font-bold text-slate-900">App preview</h2>
+				<div
+					role="group"
+					aria-roledescription="carousel"
+					aria-label="App screenshots"
+					class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+				>
+					<div class="grid grid-cols-2 items-center gap-3 sm:grid-cols-[auto_1fr_auto]">
 						<div
-							role="img"
-							aria-label="App screenshot placeholder {currentSlide + 1} of {slides.length}"
-							class="grid aspect-video place-items-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center"
+							aria-live="polite"
+							class="col-span-2 mx-auto w-full max-w-64 sm:order-2 sm:col-span-1"
+							id="preview-slide"
 						>
-							App screenshot placeholder {currentSlide + 1}
+							<enhanced:img
+								src={slides[currentSlide].image}
+								alt={slides[currentSlide].alt}
+								loading="lazy"
+								class="h-auto w-full rounded-2xl border border-slate-200"
+							/>
 						</div>
-					</div>
-					<button
-						type="button"
-						aria-controls="preview-slide"
-						onclick={() => showSlide(currentSlide - 1)}
-						class={['sm:order-1', control]}
-					>
-						Previous
-					</button>
-					<button
-						type="button"
-						aria-controls="preview-slide"
-						onclick={() => showSlide(currentSlide + 1)}
-						class={['sm:order-3', control]}
-					>
-						Next
-					</button>
-				</div>
-				<div class="mt-4 flex justify-center gap-2">
-					{#each slides as slide, index (slide)}
 						<button
 							type="button"
-							aria-label="Show slide {slide}"
 							aria-controls="preview-slide"
-							aria-current={index === currentSlide ? 'true' : undefined}
-							onclick={() => showSlide(index)}
+							onclick={() => showSlide(currentSlide - 1)}
+							class={['sm:order-1', control]}
+						>
+							Previous
+						</button>
+						<button
+							type="button"
+							aria-controls="preview-slide"
+							onclick={() => showSlide(currentSlide + 1)}
+							class={['sm:order-3', control]}
+						>
+							Next
+						</button>
+					</div>
+					<div class="mt-4 flex justify-center gap-2">
+						{#each slides as slide, index (slide.alt)}
+							<button
+								type="button"
+								aria-label="Show slide {index + 1}"
+								aria-controls="preview-slide"
+								aria-current={index === currentSlide ? 'true' : undefined}
+								onclick={() => showSlide(index)}
+								class={[
+									control,
+									'aria-[current=true]:border-teal-700 aria-[current=true]:bg-[#96f2d7] aria-[current=true]:text-slate-900'
+								]}
+							>
+								{index + 1}
+							</button>
+						{/each}
+					</div>
+				</div>
+			</section>
+
+			<section aria-labelledby="features-heading">
+				<h2 id="features-heading" class="mb-6 text-2xl font-bold text-slate-900">Features</h2>
+				<div class="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+					{#each features as feature (feature.title)}
+						<div
 							class={[
-								control,
-								'aria-[current=true]:border-teal-700 aria-[current=true]:bg-[#96f2d7] aria-[current=true]:text-slate-900'
+								'rounded-xl border border-t-4 border-slate-200 bg-white p-5 shadow-sm',
+								feature.accent
 							]}
 						>
-							{slide}
-						</button>
+							<h3 class="mb-2 font-bold text-slate-900">{feature.title}</h3>
+							<p>Lorem ipsum dolor sit amet.</p>
+						</div>
 					{/each}
 				</div>
-			</div>
-		</section>
+			</section>
+		</div>
 
 		<section aria-labelledby="tech-heading">
 			<h2 id="tech-heading" class="mb-6 text-2xl font-bold text-slate-900">Tech stack</h2>

@@ -15,8 +15,8 @@ test('signed-out visitors can load and reload the landing page and reach sign-in
 test('the carousel wraps and jumps between slides from the keyboard', async ({ page }) => {
 	await page.goto('/', { waitUntil: 'networkidle' });
 	const carousel = page.getByRole('group', { name: 'App screenshots' });
-	const slide = (number: number) =>
-		carousel.getByRole('img', { name: `App screenshot placeholder ${number} of 3` });
+	const names = [/^Lists dashboard/, /^Camping trip task list/, /^Task editor/];
+	const slide = (number: number) => carousel.getByRole('img', { name: names[number - 1] });
 
 	await carousel.getByRole('button', { name: 'Previous' }).press('Enter');
 	await expect(slide(3)).toBeVisible();
@@ -24,6 +24,10 @@ test('the carousel wraps and jumps between slides from the keyboard', async ({ p
 	await expect(slide(1)).toBeVisible();
 	await carousel.getByRole('button', { name: 'Show slide 2' }).press('Space');
 	await expect(slide(2)).toBeVisible();
+	// The picture sources must change with the slide, not only the alt text.
+	await expect
+		.poll(() => slide(2).evaluate((image: HTMLImageElement) => image.currentSrc))
+		.toContain('/list.');
 	await expect(carousel.getByRole('button', { name: 'Show slide 2' })).toHaveAttribute(
 		'aria-current',
 		'true'

@@ -300,7 +300,8 @@ Built-in Svelte animations from `svelte/animate`:
 1. **`/`** → Public landing page for signed-out visitors
    - Redirects to `/lists` if already authenticated
    - Returns a 503 if the session cannot be verified (a missing session is not an error)
-   - Copy, screenshots, diagram and social link URLs are placeholders; the carousel is manual
+   - Copy, diagram and social link URLs are placeholders; the carousel is manual
+   - Carousel screenshots are generated with `npm run screenshots`
 
 2. **`/auth`** → Only accessible when not authenticated
    - Redirects to `/lists` if already authenticated
