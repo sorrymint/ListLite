@@ -46,3 +46,6 @@ npx supabase db push --remote --dry-run
 # Push changes to the remote database
 npx supabase db push --remote
 ```
+
+## How to use Wiremd
+
