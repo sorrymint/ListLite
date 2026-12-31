@@ -12,6 +12,26 @@ test('signed-out visitors can load and reload the landing page and reach sign-in
 	}
 });
 
+test('the first screenshot is rendered and prioritized without JavaScript', async ({
+	browser,
+	baseURL
+}) => {
+	const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
+	try {
+		await page.goto('/');
+		const image = page.getByRole('img', { name: /^Lists dashboard/ });
+		await expect(image).toBeVisible();
+		await expect(image).toHaveAttribute('loading', 'eager');
+		await expect(image).toHaveAttribute('fetchpriority', 'high');
+		await expect(image).toHaveAttribute('sizes', /256px/);
+		await expect
+			.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+			.toBeGreaterThan(0);
+	} finally {
+		await page.close();
+	}
+});
+
 test('the carousel wraps and jumps between slides from the keyboard', async ({ page }) => {
 	await page.goto('/', { waitUntil: 'networkidle' });
 	const carousel = page.getByRole('group', { name: 'App screenshots' });
@@ -24,6 +44,8 @@ test('the carousel wraps and jumps between slides from the keyboard', async ({ p
 	await expect(slide(1)).toBeVisible();
 	await carousel.getByRole('button', { name: 'Show slide 2' }).press('Space');
 	await expect(slide(2)).toBeVisible();
+	await expect(slide(2)).toHaveAttribute('loading', 'lazy');
+	await expect(slide(2)).not.toHaveAttribute('fetchpriority', 'high');
 	// The picture sources must change with the slide, not only the alt text.
 	await expect
 		.poll(() => slide(2).evaluate((image: HTMLImageElement) => image.currentSrc))

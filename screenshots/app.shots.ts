@@ -16,7 +16,10 @@ async function capture(page: Page, name: string) {
 	await page.waitForLoadState('networkidle');
 	const png = await page.screenshot({ animations: 'disabled' });
 	await mkdir(output, { recursive: true });
-	await sharp(png).webp({ quality: 80 }).toFile(`${output}/${name}.webp`);
+	await sharp(png)
+		.resize({ width: 512, withoutEnlargement: true })
+		.webp({ quality: 80 })
+		.toFile(`${output}/${name}.webp`);
 }
 
 test('capture landing page screenshots', async ({ page, users }) => {

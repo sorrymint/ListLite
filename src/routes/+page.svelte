@@ -105,7 +105,9 @@
 							<enhanced:img
 								src={slides[currentSlide].image}
 								alt={slides[currentSlide].alt}
-								loading="lazy"
+								loading={currentSlide === 0 ? 'eager' : 'lazy'}
+								fetchpriority={currentSlide === 0 ? 'high' : 'auto'}
+								sizes="(max-width: 322px) calc(100vw - 66px), 256px"
 								class="h-auto w-full rounded-2xl border border-slate-200"
 							/>
 						</div>
