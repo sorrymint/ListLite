@@ -38,6 +38,7 @@ test('profile picture selection validates, previews and cancels without uploadin
 	await users.signIn(page, user);
 	await page.goto(`${origin}/account`);
 	const picker = page.getByLabel('Choose picture');
+	await expect(picker).toBeEnabled();
 
 	await picker.setInputFiles({
 		name: 'not-an-image.txt',
@@ -102,6 +103,7 @@ test('uploads and saves a profile picture, then shows it after reloading', async
 	})
 		.png()
 		.toBuffer();
+	await expect(page.getByLabel('Choose picture')).toBeEnabled();
 	await page.getByLabel('Choose picture').setInputFiles({
 		name: 'picture.png',
 		mimeType: 'image/png',
@@ -138,6 +140,7 @@ test('uploads and saves a profile picture, then shows it after reloading', async
 		width: 250,
 		height: 250
 	});
+	await expect(page.getByLabel('Choose picture')).toBeEnabled();
 	await page.getByLabel('Choose picture').setInputFiles({
 		name: 'replacement.png',
 		mimeType: 'image/png',
@@ -212,6 +215,7 @@ test('a failed processing request reports an error, cleans staging, and allows r
 	})
 		.png()
 		.toBuffer();
+	await expect(page.getByLabel('Choose picture')).toBeEnabled();
 	await page.getByLabel('Choose picture').setInputFiles({
 		name: 'picture.png',
 		mimeType: 'image/png',

@@ -64,12 +64,13 @@ async function requestReset(page: Page, email: string) {
 	);
 }
 
-test('entry redirects according to session, persists on reload and sign-out protects pages', async ({
+test('entry depends on session, persists on reload and sign-out protects pages', async ({
 	page,
 	users
 }) => {
 	await page.goto(origin);
-	await expect(page).toHaveURL(`${origin}/auth`);
+	await expect(page).toHaveURL(`${origin}/`);
+	await expect(page.getByRole('link', { name: 'Sign In' })).toBeVisible();
 	const user = await users.create('entry');
 	await users.signIn(page, user);
 	await page.goto(origin);
@@ -79,7 +80,7 @@ test('entry redirects according to session, persists on reload and sign-out prot
 	await page.goto(`${origin}/auth`);
 	await expect(page).toHaveURL(`${origin}/lists`);
 	await page.getByRole('button', { name: 'Sign out' }).click();
-	await expect(page).toHaveURL(`${origin}/auth`);
+	await expect(page).toHaveURL(`${origin}/`);
 	await page.goto(`${origin}/lists`);
 	await expect(page).toHaveURL(`${origin}/auth`);
 });
@@ -301,6 +302,8 @@ test('signup creates a session and a boundary-length profile; duplicate is rejec
 	expect(accountError).toBeNull();
 	expect(account.user?.email).toBe(email);
 	await page.getByRole('button', { name: 'Sign out' }).click();
+	await expect(page).toHaveURL(`${origin}/`);
+	await page.goto(`${origin}/auth`);
 	await signUp(page, email, 'Duplicate');
 	await expect(page.getByRole('alert')).toBeVisible();
 	await expect(page).toHaveURL(/\/auth/);

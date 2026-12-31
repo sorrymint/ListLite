@@ -297,8 +297,11 @@ Built-in Svelte animations from `svelte/animate`:
 
 ### Page Loads
 
-1. **`/`** → Redirects to `/auth` or `/lists` based on auth state
-   - Server checks `locals.supabase.auth.getUser()`
+1. **`/`** → Public landing page for signed-out visitors
+   - Redirects to `/lists` if already authenticated
+   - Returns a 503 if the session cannot be verified (a missing session is not an error)
+   - Copy, diagram and social link URLs are placeholders; the carousel is manual
+   - Carousel screenshots are generated with `npm run screenshots`
 
 2. **`/auth`** → Only accessible when not authenticated
    - Redirects to `/lists` if already authenticated
@@ -389,7 +392,8 @@ All operations respect database RLS policies:
 ```
 src/routes/
 ├── +layout.svelte              # Root layout (removed demo links)
-├── +page.server.ts             # Root redirect logic
+├── +page.server.ts             # Redirects signed-in users to /lists
+├── +page.svelte                # Landing page
 ├── auth/
 │   ├── +page.server.ts         # Sign in/up actions
 │   └── +page.svelte            # Auth forms

@@ -561,6 +561,8 @@ test('task sections open and close and input is limited to 500 characters', asyn
 	await input.fill('x'.repeat(501));
 	await expect(input).toHaveValue('x'.repeat(500));
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	// Reloading before the save finishes would cancel the request.
+	await expect(page.getByText('x'.repeat(500), { exact: true })).toBeVisible();
 	await page.reload();
 	await expect(page.getByText('x'.repeat(500), { exact: true })).toBeVisible();
 });

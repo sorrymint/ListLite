@@ -46,7 +46,7 @@ export const actions: Actions = {
 			console.error('Supabase sign-out failed:', signOutError);
 			error(500, 'Could not sign out. Please try again.');
 		}
-		redirect(303, '/auth');
+		redirect(303, '/');
 	},
 	deleteAccount: async ({ locals }) => {
 		const { data, error: userError } = await locals.supabase.auth.getUser();

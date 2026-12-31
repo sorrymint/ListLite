@@ -64,14 +64,17 @@ not yet confirmed:
 
 ## /
 
-The entry point redirects according to the current session.
+The public landing page for signed-out visitors. Signed-in users are redirected.
 
-- [x] An anonymous visitor is redirected to `/auth`; a signed-in user is redirected to `/lists`.
+- [x] An anonymous visitor can load and reload `/`; a signed-in user is redirected to `/lists`.
 - [x] Session state survives a reload, and signing out prevents later access to protected pages.
+- [x] Sign In and Sign Up both lead to `/auth`.
+- [x] The screenshot carousel wraps, jumps to a slide, and works from the keyboard.
+- [x] FAQ items expand from the keyboard, and the page does not scroll sideways at 320px.
+- [x] A session verification failure returns an error instead of being treated as signed out.
 
 ## /auth
 
-First Page users see.
 Login / Sign Up page.
 
 - [x] New Users, both password fields must match.
@@ -139,7 +142,7 @@ Dashboard for lists owned by or shared with the user.
 - [x] Redirect anonymous visitors to `/auth`; show only the user's owned and shared lists, with the correct ownership indicators.
 - [x] Show the empty state for a user with no lists and navigate to account and individual lists.
 - [x] Display the signed-in user's picture in the account link.
-- [x] Sign out from the dashboard and verify protected pages cannot be accessed using the old session.
+- [x] Sign out from the dashboard, land on `/`, and verify protected pages cannot be accessed using the old session.
 - [x] Create a list with a valid name, including leading/trailing whitespace; verify the trimmed name and ownership persist after reload.
 - [x] Reject empty and whitespace-only names and names exceeding 120 characters; exercise the database limit and failure feedback.
 - [x] Delete an owned list, including cancellation and confirmation; verify its active tasks, deleted tasks, memberships and invitations are no longer accessible.

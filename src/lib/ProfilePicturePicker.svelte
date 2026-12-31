@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import Cropper from 'svelte-easy-crop';
 
 	let {
@@ -24,6 +24,12 @@
 		processing?: boolean;
 		avatarUrl?: string | null;
 	} = $props();
+
+	// A file chosen before hydration would be silently ignored.
+	let ready = $state(false);
+	onMount(() => {
+		ready = true;
+	});
 
 	let imageUrl = $state('');
 	let error = $state('');
@@ -194,7 +200,7 @@
 			type="file"
 			accept="image/jpeg,image/png,image/webp"
 			class="sr-only"
-			disabled={saving}
+			disabled={!ready || saving}
 			onchange={selectImage}
 		/>
 	</label>
