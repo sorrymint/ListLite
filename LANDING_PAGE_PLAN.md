@@ -67,6 +67,17 @@ assets or interactions. On mobile, columns should stack into a single column.
 
 ![[LANDING_PAGE_WIREFRAME.md]]
 
+## Screenshots
+
+- Capture with `npm run screenshots` (Playwright, separate from the tests). It
+  needs the local Supabase settings in `.env`.
+- Three 390×844 mobile images at 2x scale, compressed to WebP: lists dashboard,
+  list with tasks, and task editing with a Markdown preview. The carousel frame
+  needs to change from 16:9 to portrait to fit them.
+- Seeded with made-up users and data, which are deleted after capture.
+- Saved to `src/lib/assets/screenshots/`. Still to do: show them in the carousel
+  with `enhanced-img` and write alt text.
+
 ## Next steps
 
 1. Implement and verify the wireframe using placeholder copy and assets.
